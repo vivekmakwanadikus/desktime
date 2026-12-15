@@ -37,7 +37,7 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 // Every synced setting with its default; also the set of keys covered by export/import
-const SETTINGS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], darkMode: false, compactLayout: true };
+const SETTINGS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], darkMode: false, compactLayout: true, salaries: {}, carryOver: {}, preLeaves: {} };
 
 // Days off older than this (YYYY-MM-DD, one year back) are offered for removal
 const PRUNE_BEFORE = (() => {
@@ -168,6 +168,9 @@ document.getElementById('save').addEventListener('click', () => {
 function sanitize(raw) {
   const time = v => typeof v === 'string' && /^\d{1,2}:[0-5]\d$/.test(v);
   const dates = v => Array.isArray(v) && v.every(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d));
+  // Per-person maps keyed by employee id or 'me'
+  const map = (v, ok) => v && typeof v === 'object' && !Array.isArray(v)
+    && Object.entries(v).every(([k, x]) => /^(\d+|me)$/.test(k) && ok(x));
   const checks = {
     dailyTarget: time,
     endOfDay: time,
@@ -179,6 +182,9 @@ function sanitize(raw) {
     halfDays: dates,
     darkMode: v => typeof v === 'boolean',
     compactLayout: v => typeof v === 'boolean',
+    salaries: v => map(v, n => typeof n === 'number' && n >= 0),
+    preLeaves: v => map(v, n => typeof n === 'number' && n >= 0),
+    carryOver: v => map(v, b => b === true),
   };
   const out = {};
   for (const [key, ok] of Object.entries(checks)) if (key in raw && ok(raw[key])) out[key] = raw[key];

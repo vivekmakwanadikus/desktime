@@ -6,7 +6,9 @@
   const DATE = `${DAY}, ([A-Za-z]+) (\\d{1,2}), (\\d{4})`;
   const RANGE_RE = new RegExp(`${DATE}(?:\\s*-\\s*${DATE})?`);
 
-  const DEFAULTS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], compactLayout: true };
+  const DEFAULTS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], compactLayout: true, salaries: {}, carryOver: {}, preLeaves: {} };
+  // Company rule: one day's pay = monthly salary × 12 / 250
+  const PAID_DAYS_PER_YEAR = 250;
   // Weekly early-leave reserve; month surplus beyond it becomes late-arrival allowance
   const EARLY_LEAVE_WEEKLY_MIN = 90;
 
@@ -18,6 +20,12 @@
   let dayTargetMin = {};
   let customHolidays = [];
   let customHalfDays = [];
+  // Monthly salary per person, keyed by employee id ('me' on /app/my)
+  let salaries = {};
+  // Employee ids allowed to settle last leave year's pending absences
+  let carryOver = {};
+  // Leaves per person taken before DeskTime tracking began (DeskTime has no record of them)
+  let preLeaves = {};
   // Last allowance computed on month view: { day, min, surplus, at }
   let lateSnapshot = null;
 
@@ -32,6 +40,9 @@
     }
     if ('holidays' in data) customHolidays = data.holidays || [];
     if ('halfDays' in data) customHalfDays = data.halfDays || [];
+    if ('salaries' in data) salaries = data.salaries || {};
+    if ('carryOver' in data) carryOver = data.carryOver || {};
+    if ('preLeaves' in data) preLeaves = data.preLeaves || {};
     if ('compactLayout' in data) setCompact(data.compactLayout !== false);
   }
 
@@ -168,9 +179,14 @@
     return null;
   }
 
-  // URL forms: /app/my (today), /app/my/YYYY-MM-DD, /app/my/YYYY-MM-DD/week|month
+  // Whose page this is: employee id on /app/employee/ID/..., 'me' on /app/my
+  function personKey() {
+    return location.pathname.match(/\/app\/employee\/(\d+)/)?.[1] ?? 'me';
+  }
+
+  // URL forms: /app/my (today), /app/my/YYYY-MM-DD, /app/my/YYYY-MM-DD/week|month; same under /app/employee/ID
   function readRangeFromUrl() {
-    const m = location.pathname.match(/\/app\/my(?:\/(\d{4})-(\d{2})-(\d{2}))?(?:\/(day|week|month))?\/?$/);
+    const m = location.pathname.match(/\/app\/(?:my|employee\/\d+)(?:\/(\d{4})-(\d{2})-(\d{2}))?(?:\/(day|week|month))?\/?$/);
     if (!m) return null;
     const date = m[1] ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(new Date().setHours(0, 0, 0, 0));
     const view = m[4] || 'day';
@@ -226,10 +242,190 @@
     return result;
   }
 
-  // Date from calendar cell: <td onclick="...app/my/YYYY-MM-DD'">
+  // Date from calendar cell: <td onclick="...app/my/YYYY-MM-DD'"> (or app/employee/ID/YYYY-MM-DD)
   function cellDate(td) {
-    const m = (td.getAttribute('onclick') || '').match(/\/app\/my\/(\d{4}-\d{2}-\d{2})/);
+    const m = (td.getAttribute('onclick') || '').match(/\/app\/(?:my|employee\/\d+)\/(\d{4}-\d{2}-\d{2})/);
     return m ? m[1] : null;
+  }
+
+  // Leave year starts on the 1st of Diwali's month (Diwali on day 1-15) or of the next month (16+)
+  // shortcut: Diwali dates hardcoded, add later years here before 2031
+  const DIWALI = { 2024: '2024-11-01', 2025: '2025-10-20', 2026: '2026-11-08', 2027: '2027-10-29',
+    2028: '2028-10-17', 2029: '2029-11-05', 2030: '2030-10-26' };
+  const LEAVES_PER_YEAR = 18;
+
+  function yearStartFor(year) {
+    if (!DIWALI[year]) return null;
+    const [y, m, d] = DIWALI[year].split('-').map(Number);
+    return new Date(y, d <= 15 ? m - 1 : m, 1);
+  }
+
+  function leaveYearStart(date) {
+    const start = yearStartFor(date.getFullYear());
+    if (!start) return null;
+    return date < start ? yearStartFor(date.getFullYear() - 1) : start;
+  }
+
+  function monthKey(d) {
+    return toKey(d).slice(0, 7);
+  }
+
+  // Productive time on a finished working day: under 4h = full-day leave, 4h-5h = half-day leave.
+  // The hours still count toward the monthly target (DeskTime's own totals).
+  const HALF_DAY_MIN = [240, 300];
+
+  // One month's calendar as day keys: { absent, worked, ph, half, short, cells }
+  // (ph = DeskTime public holidays, short = under 4h, cells = calendar cells seen for the month)
+  function readMonth(root, ym) {
+    const out = { absent: [], worked: [], ph: [], half: [], short: [], cells: 0 };
+    const today = toKey(new Date());
+    for (const td of root.querySelectorAll('td[onclick]')) {
+      const key = cellDate(td);
+      if (!key?.startsWith(ym)) continue;
+      out.cells++;
+      const text = td.textContent;
+      if (/Arrived at/.test(text)) {
+        out.worked.push(key);
+        const p = text.match(/Productive time:\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
+        const min = p ? (+p[1] || 0) * 60 + (+p[2] || 0) : null;
+        // Today is still in progress, so it can't be judged yet
+        if (key < today && min !== null) {
+          if (min < HALF_DAY_MIN[0]) out.short.push(key);
+          else if (min <= HALF_DAY_MIN[1]) out.half.push(key);
+        }
+      } else if (/\bAbsent\b/.test(text)) out.absent.push(key);
+      if (/Public Holiday/.test(text)) out.ph.push(key);
+    }
+    return out;
+  }
+
+  // Absences on working days, and days worked on a weekend/holiday (each settles one absence)
+  // shortcut: any attendance on an off day settles a full absence, add a minimum-hours rule if needed
+  // Absences before trackedFrom (first day ever tracked) are ignored: DeskTime marks every pre-tracking weekday Absent
+  function tally(month, trackedFrom = '') {
+    const off = key => {
+      const [y, mo, d] = key.split('-').map(Number);
+      return !workDays.includes(new Date(y, mo - 1, d).getDay()) || customHolidays.includes(key) || month.ph.includes(key);
+    };
+    // Company half days (marked in the popup/menu) already halve the target, so short hours there are no leave
+    const leaveDay = k => !off(k) && !customHalfDays.includes(k);
+    const absent = month.absent.filter(k => k >= trackedFrom && !off(k)).length + month.short.filter(leaveDay).length;
+    const half = month.half.filter(leaveDay).length;
+    return { absent: absent + half / 2, half, offWorked: month.worked.filter(off).length };
+  }
+
+  // Earlier months of the leave year, fetched once (page HTML carries the calendar); finished months persist
+  const months = new Map();
+  const loading = new Set();
+  function loadMonth(person, ym) {
+    const id = `${person}:${ym}`;
+    if (months.has(id) || loading.has(id)) return;
+    loading.add(id);
+    // Cache key version 3: month data gained half/short days and cell count
+    const cacheKey = `month3:${id}`;
+    chrome.storage.local.get({ [cacheKey]: null }, async (data) => {
+      try {
+        let month = data[cacheKey];
+        if (!month) {
+          const base = person === 'me' ? '/app/my' : `/app/employee/${person}`;
+          const res = await fetch(`${base}/${ym}-01/month`, { credentials: 'include' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          month = readMonth(new DOMParser().parseFromString(await res.text(), 'text/html'), ym);
+          // Login or no-access pages also answer 200: no calendar cells means no data, never cache it
+          if (!month.cells) throw new Error('no calendar in response');
+          if (ym < monthKey(new Date())) chrome.storage.local.set({ [cacheKey]: month });
+        }
+        months.set(id, month);
+      } catch (e) {
+        console.warn('[DeskTime Remaining] month load failed', ym, e);
+        months.set(id, null);
+      } finally {
+        loading.delete(id);
+        scheduleUpdate();
+      }
+    });
+  }
+
+  // Walk the leave year up to the viewed month. Absences queue as pending; off days worked settle them
+  // (earlier months included) and are refunded in the month worked.
+  function leaveSummary(range) {
+    const person = personKey();
+    const start = leaveYearStart(range.start) || range.start;
+    // Carry-over people also walk last leave year, so its unsettled absences stay pending
+    const prev = carryOver[person] && leaveYearStart(new Date(start.getFullYear(), start.getMonth(), 0));
+    const walkFrom = prev || start;
+    const thisYear = monthKey(start);
+    const list = [];
+    for (const d = new Date(walkFrom); d < range.start; d.setMonth(d.getMonth() + 1)) list.push(monthKey(d));
+    // Probe: month before the walk, only to learn whether tracking began earlier
+    const probeKey = monthKey(new Date(walkFrom.getFullYear(), walkFrom.getMonth() - 1, 1));
+    const wanted = [probeKey, ...list];
+    const loaded = wanted.map(ym => months.get(`${person}:${ym}`));
+    if (loaded.some(m => m === undefined)) {
+      wanted.forEach(ym => loadMonth(person, ym));
+      return 'loading';
+    }
+    const [probe, ...data] = loaded;
+    if (data.some(m => m === null)) return 'failed';
+    data.push(readMonth(document, monthKey(range.start)));
+    let pending = 0;
+    let taken = 0;
+    let current = null;
+    const keys = [...list, monthKey(range.start)];
+    // First tracked day, only when tracking began inside the walk (probe month had no work).
+    // Otherwise '' = tracked all along, and every absence counts.
+    // shortcut: a person away the whole probe month looks newly tracked, widen the probe if that happens
+    const trackedFrom = probe?.worked.length ? '' : data.flatMap(m => m.worked).sort()[0] || '';
+    // Leaves taken before tracking (entered by hand) belong to the leave year tracking began in
+    const pre = +preLeaves[person] || 0;
+    if (pre && trackedFrom) {
+      const [y, mo, d] = trackedFrom.split('-').map(Number);
+      const preYear = leaveYearStart(new Date(y, mo - 1, d));
+      if (preYear && preYear >= walkFrom) pending += pre;
+      if (preYear && monthKey(preYear) === thisYear) taken += pre;
+    }
+    for (const [i, month] of data.entries()) {
+      const { absent, half, offWorked } = tally(month, trackedFrom);
+      const settled = Math.min(pending + absent, offWorked);
+      if (keys[i] >= thisYear) taken += absent;
+      pending += absent - settled;
+      current = { absent, half, offWorked, settled };
+    }
+    return { ...current, taken, pending, start };
+  }
+
+  function money(n) {
+    return Math.round(n).toLocaleString('en-IN');
+  }
+
+  // Salary and leave rows: editable monthly salary, deduction/refund, net pay, leave-year totals
+  function pushSalary(lines, range) {
+    const salary = +salaries[personKey()] || 0;
+    const input = `<input data-dtr-salary type="number" min="0" step="1" value="${salary || ''}" placeholder="Monthly salary" aria-label="Monthly salary">`;
+    lines.push(row('Salary', input));
+    const s = leaveSummary(range);
+    if (s === 'loading' || s === 'failed') {
+      lines.push(row('Leaves', '', s === 'loading' ? 'loading leave year…' : 'could not load earlier months'));
+      return;
+    }
+    const dayPay = salary * 12 / PAID_DAYS_PER_YEAR;
+    if (s.absent || s.offWorked) {
+      const halfNote = s.half ? `incl. ${s.half} half day${s.half === 1 ? '' : 's'}, ` : '';
+      lines.push(row('Absent', fmtDays(s.absent), `${halfNote}${fmtDays(s.offWorked)} worked on weekend/holiday`));
+    }
+    if (salary) {
+      lines.push(row('Deduction', s.absent ? `-${money(s.absent * dayPay)}` : '0', `${fmtDays(s.absent)} × ${money(dayPay)}`, s.absent ? 'neg' : ''));
+      if (s.settled) lines.push(row('Settled', `+${money(s.settled * dayPay)}`, `${fmtDays(s.settled)} refunded`, 'pos'));
+      const current = new Date() <= range.end;
+      lines.push(row('Net pay', money(salary - (s.absent - s.settled) * dayPay), current ? 'so far this month' : ''));
+    }
+    const since = s.start.toLocaleDateString([], { month: 'short', year: 'numeric' });
+    lines.push(row('Leaves taken', `${s.taken} of ${LEAVES_PER_YEAR}`, `since ${since}`, s.taken > LEAVES_PER_YEAR ? 'neg' : ''));
+    lines.push(row('Pending to settle', fmtDays(s.pending), '', s.pending ? 'neg' : ''));
+    const carry = `<input data-dtr-carry type="checkbox"${carryOver[personKey()] ? ' checked' : ''} aria-label="Carry last year's pending leaves">`;
+    lines.push(row('Carry last year', carry));
+    const pre = +preLeaves[personKey()] || 0;
+    lines.push(row('Leaves before tracking', `<input data-dtr-pre type="number" min="0" step="0.5" value="${pre || ''}" placeholder="0" aria-label="Leaves taken before DeskTime tracking">`));
   }
 
   // Non-working weekday/holiday = 0, half day = 0.5, otherwise 1
@@ -323,7 +519,7 @@
       lines.push(row('Finish at', fmtClock(new Date(Date.now() + remaining * 60000))));
     }
     lines.push(row('Target', fmt(dayTarget), half ? 'half day' : ''));
-    if (sameDay(date, new Date())) pushLateSnapshot(lines);
+    if (sameDay(date, new Date()) && personKey() === 'me') pushLateSnapshot(lines);
     pushNonProductive(lines, productive, atWork);
     return { title: 'Left today', lines };
   }
@@ -391,12 +587,19 @@
     if (inRange) {
       if (isFullMonth(range)) {
         const projected = productive + (todayWeight > 0 && now < eod ? (eod - now) / 60000 : 0);
-        saveLateSnapshot(Math.round(projected - required));
-        lines.push(lateRow(lateSnapshot));
-      } else {
+        const surplus = Math.round(projected - required);
+        // Snapshot feeds own day/week views only; other people's months must not overwrite it
+        if (personKey() === 'me') {
+          saveLateSnapshot(surplus);
+          lines.push(lateRow(lateSnapshot));
+        } else {
+          lines.push(lateRow({ min: Math.max(0, surplus - EARLY_LEAVE_WEEKLY_MIN), surplus }));
+        }
+      } else if (personKey() === 'me') {
         pushLateSnapshot(lines);
       }
     }
+    if (isFullMonth(range)) pushSalary(lines, range);
     return { title: 'Remaining', lines };
   }
 
@@ -437,6 +640,9 @@
     .dtr-value.pos { color:var(--dtr-ok-text); }
     .dtr-value.neg { color:var(--dtr-neg); }
     .dtr-note { font-weight:400; color:var(--dtr-muted); }
+    .dtr-value input { width:110px; padding:2px 6px; font:inherit; text-align:right; color:var(--dtr-ink);
+      background:transparent; border:1px solid var(--dtr-line); border-radius:4px; }
+    .dtr-value input:focus-visible { outline:2px solid var(--dtr-primary); outline-offset:1px; }
     .dtr-menu { --m-bg:oklch(99.4% 0.003 250); --m-border:oklch(90% 0.009 252); --m-text:oklch(21% 0.028 262);
       --m-muted:oklch(50% 0.018 258); --m-hover:oklch(97.2% 0.01 254); --m-accent:oklch(52% 0.19 258);
       --m-focus:oklch(52% 0.19 258); --m-shadow:0 8px 24px oklch(21% 0.028 262 / .16);
@@ -503,7 +709,8 @@
       if (kind === 'big') return `<div class="dtr-big${value.startsWith('+') ? ' over' : ''}">${value}</div>`;
       return `<div class="dtr-small">${value}</div>`;
     }).join('');
-    if (box.innerHTML !== html) box.innerHTML = html;
+    // Don't wipe the salary input while the user is typing in it
+    if (box.innerHTML !== html && !box.contains(document.activeElement)) box.innerHTML = html;
   }
 
   // Summary cards dropped: the hero card already carries what matters (they stay in the DOM, readCardMinutes needs them)
@@ -611,6 +818,34 @@
     }
     document.body.appendChild(menu);
     menu.querySelector('.dtr-menu-item').focus();
+  });
+  // Salary input in hero card: saved per person on commit (blur/Enter)
+  document.addEventListener('change', e => {
+    if (e.target.matches?.('[data-dtr-carry]')) {
+      const next = { ...carryOver };
+      if (e.target.checked) next[personKey()] = true;
+      else delete next[personKey()];
+      chrome.storage.sync.set({ carryOver: next });
+      e.target.blur();
+      return;
+    }
+    if (e.target.matches?.('[data-dtr-pre]')) {
+      const value = Math.max(0, Math.round((+e.target.value || 0) * 2) / 2);
+      const next = { ...preLeaves };
+      if (value) next[personKey()] = value;
+      else delete next[personKey()];
+      chrome.storage.sync.set({ preLeaves: next });
+      // Render skips while focus is inside the card, so let go to show the new totals
+      e.target.blur();
+      return;
+    }
+    if (!e.target.matches?.('[data-dtr-salary]')) return;
+    const value = Math.max(0, Math.round(+e.target.value || 0));
+    const next = { ...salaries };
+    if (value) next[personKey()] = value;
+    else delete next[personKey()];
+    chrome.storage.sync.set({ salaries: next });
+    e.target.blur();
   });
   document.addEventListener('click', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
