@@ -274,6 +274,13 @@
   // The hours still count toward the monthly target (DeskTime's own totals).
   const HALF_DAY_MIN = [240, 300];
 
+  // Absence Calendar entry (e.g. "Personal Leave"): cell text beyond the day number. No paid leave, so every type is unpaid.
+  // shortcut: business trips etc. count as leave too, add an exclusion list if such types get used
+  function isAwayEntry(text) {
+    const rest = text.replace(/\s+/g, ' ').trim().replace(/^\d{1,2}\b/, '').trim();
+    return rest !== '' && !/^Working\b/.test(rest);
+  }
+
   // One month's calendar as day keys: { absent, worked, ph, half, short, cells }
   // (ph = DeskTime public holidays, short = under 4h, cells = calendar cells seen for the month)
   function readMonth(root, ym) {
@@ -293,8 +300,11 @@
           if (min < HALF_DAY_MIN[0]) out.short.push(key);
           else if (min <= HALF_DAY_MIN[1]) out.half.push(key);
         }
-      } else if (/\bAbsent\b/.test(text)) out.absent.push(key);
-      if (/Public Holiday/.test(text)) out.ph.push(key);
+      } else if (/Public Holiday/.test(text)) {
+        out.ph.push(key);
+      } else if (/\bAbsent\b/.test(text) || isAwayEntry(text)) {
+        out.absent.push(key);
+      }
     }
     return out;
   }
@@ -321,8 +331,8 @@
     const id = `${person}:${ym}`;
     if (months.has(id) || loading.has(id)) return;
     loading.add(id);
-    // Cache key version 3: month data gained half/short days and cell count
-    const cacheKey = `month3:${id}`;
+    // Cache key version 4: Absence Calendar entries now count as absent
+    const cacheKey = `month4:${id}`;
     chrome.storage.local.get({ [cacheKey]: null }, async (data) => {
       try {
         let month = data[cacheKey];
