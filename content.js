@@ -404,15 +404,20 @@
     return { ...current, taken, pending, start };
   }
 
+  // Money stays blurred until the eye button is held
   function money(n) {
-    return Math.round(n).toLocaleString('en-IN');
+    return `<span class="dtr-money">${Math.round(n).toLocaleString('en-IN')}</span>`;
   }
+
+  const EYE = `<button type="button" data-dtr-eye class="dtr-eye" aria-label="Hold to show salary" title="Hold to show salary">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>`;
 
   // Salary and leave rows: editable monthly salary, deduction/refund, net pay, leave-year totals
   function pushSalary(lines, range) {
     const salary = +salaries[personKey()] || 0;
-    const input = `<input data-dtr-salary type="number" min="0" step="1" value="${salary || ''}" placeholder="Monthly salary" aria-label="Monthly salary">`;
-    lines.push(row('Salary', input));
+    const input = `<input data-dtr-salary class="dtr-money" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${salary || ''}" placeholder="Monthly salary" aria-label="Monthly salary">`;
+    lines.push(row('Salary', `${EYE}${input}`));
     const s = leaveSummary(range);
     if (s === 'loading' || s === 'failed') {
       lines.push(row('Leaves', '', s === 'loading' ? 'loading leave year…' : 'could not load earlier months'));
@@ -653,6 +658,16 @@
     .dtr-value input { width:110px; padding:2px 6px; font:inherit; text-align:right; color:var(--dtr-ink);
       background:transparent; border:1px solid var(--dtr-line); border-radius:4px; }
     .dtr-value input:focus-visible { outline:2px solid var(--dtr-primary); outline-offset:1px; }
+    .dtr-money { filter:blur(5px); user-select:none; transition:filter .12s ease-out; }
+    .dtr.dtr-reveal .dtr-money { filter:none; user-select:auto; }
+    /* Salary input: masked like a password (dots) instead of blurred; type=password would trigger password-save prompts */
+    input.dtr-money { filter:none; user-select:auto; -webkit-text-security:disc; }
+    .dtr.dtr-reveal input.dtr-money { -webkit-text-security:none; }
+    .dtr-eye { display:inline-flex; vertical-align:middle; margin-right:6px; padding:3px; color:var(--dtr-muted);
+      background:none; border:0; border-radius:4px; cursor:pointer; touch-action:none; }
+    .dtr-eye:hover, .dtr.dtr-reveal .dtr-eye { color:var(--dtr-ink); }
+    .dtr-eye:focus-visible { outline:2px solid var(--dtr-primary); outline-offset:1px; }
+    @media (prefers-reduced-motion:reduce) { .dtr-money { transition:none; } }
     .dtr-menu { --m-bg:oklch(99.4% 0.003 250); --m-border:oklch(90% 0.009 252); --m-text:oklch(21% 0.028 262);
       --m-muted:oklch(50% 0.018 258); --m-hover:oklch(97.2% 0.01 254); --m-accent:oklch(52% 0.19 258);
       --m-focus:oklch(52% 0.19 258); --m-shadow:0 8px 24px oklch(21% 0.028 262 / .16);
@@ -720,7 +735,9 @@
       return `<div class="dtr-small">${value}</div>`;
     }).join('');
     // Don't wipe the salary input while the user is typing in it
-    if (box.innerHTML !== html && !box.contains(document.activeElement)) box.innerHTML = html;
+    // Don't wipe an input while the user is typing in it (a focused button is fine)
+    const typing = document.activeElement?.matches('input') && box.contains(document.activeElement);
+    if (box.innerHTML !== html && !typing) box.innerHTML = html;
   }
 
   // Summary cards dropped: the hero card already carries what matters (they stay in the DOM, readCardMinutes needs them)
@@ -829,6 +846,22 @@
     document.body.appendChild(menu);
     menu.querySelector('.dtr-menu-item').focus();
   });
+  // Eye button: money shows only while held (pointer, or Space/Enter for keyboard users)
+  function setReveal(on) {
+    for (const box of document.querySelectorAll('.dtr')) box.classList.toggle('dtr-reveal', on);
+  }
+  document.addEventListener('pointerdown', e => {
+    if (e.target.closest?.('[data-dtr-eye]')) { e.preventDefault(); setReveal(true); }
+  });
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => setReveal(false));
+  window.addEventListener('blur', () => setReveal(false));
+  document.addEventListener('keydown', e => {
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.matches?.('[data-dtr-eye]')) { e.preventDefault(); setReveal(true); }
+  });
+  document.addEventListener('keyup', e => {
+    if (e.key === ' ' || e.key === 'Enter') setReveal(false);
+  });
+
   // Salary input in hero card: saved per person on commit (blur/Enter)
   document.addEventListener('change', e => {
     if (e.target.matches?.('[data-dtr-carry]')) {
@@ -850,7 +883,8 @@
       return;
     }
     if (!e.target.matches?.('[data-dtr-salary]')) return;
-    const value = Math.max(0, Math.round(+e.target.value || 0));
+    // Text input now: drop commas/spaces typed like "42,000"
+    const value = Math.max(0, Math.round(+e.target.value.replace(/[^\d.]/g, '') || 0));
     const next = { ...salaries };
     if (value) next[personKey()] = value;
     else delete next[personKey()];
