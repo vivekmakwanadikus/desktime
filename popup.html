@@ -4,10 +4,16 @@
   <meta charset="utf-8">
   <title>DeskTime Remaining Time</title>
   <meta name="description" content="Daily target, working days and days off for the DeskTime remaining-time card.">
-  <link rel="stylesheet" href="themes.css">
   <style>
     :root {
       color-scheme: light;
+      --t-bg: #f0f2f1; --t-card: #ffffff; --t-hover: #e8edeb; --t-line: #dde3e1; --t-edge: #84918d;
+      --t-text: #13201c; --t-text-2: #3d4b46; --t-muted: #5a6863;
+      --t-accent: #0a6b55; --t-accent-hover: #075643; --t-accent-soft: #dcefe8; --t-on-accent: #ffffff;
+      --t-good: #0a6b55; --t-bad: #b23a26; --t-note: #85560a; --t-note-soft: #fbf0d6;
+      --t-side: #11241e; --t-side-strong: #f2f7f5;
+      --t-font: "Segoe UI", system-ui, sans-serif; --t-display: var(--t-font); --t-num: var(--t-font);
+      --t-radius-sm: 10px; --t-ease: cubic-bezier(.22, 1, .36, 1);
       --micro: 120ms;
       --short: 180ms;
       --text-sm: 12px;
@@ -15,7 +21,6 @@
       --text-lg: 14px;
       --text-xl: 18px;
     }
-    :root[data-dtr-theme="night"] { color-scheme: dark; }
     * { box-sizing: border-box; }
     html, body { margin: 0; overflow-x: clip; }
     body {
@@ -25,23 +30,8 @@
     }
     [hidden] { display: none !important; }
 
-    .top { padding: 16px 16px 12px; color: var(--t-side-text); background: var(--t-side); }
-    h1 { margin: 0 0 12px; color: var(--t-side-strong); font: 500 var(--text-xl)/1.2 var(--t-display); }
-
-    /* Each swatch carries its own theme, so it is a true preview */
-    .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
-    .theme { position: relative; display: grid; gap: 4px; font-size: var(--text-sm); cursor: pointer; }
-    .theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-    .preview {
-      display: grid; align-content: end; gap: 4px; height: 56px; padding: 8px; background: var(--t-bg);
-      border-radius: 8px; transition: box-shadow var(--micro) var(--t-ease);
-    }
-    .preview b { color: var(--t-text); font: var(--t-figure-weight) 18px/1 var(--t-figure-face, var(--t-display)); letter-spacing: var(--t-figure-track); font-variant-numeric: tabular-nums; }
-    .preview i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--t-accent) 72%, var(--t-line) 72%); }
-    .theme:hover { color: var(--t-side-strong); }
-    .theme:has(input:checked) { color: var(--t-side-strong); font-weight: 500; }
-    .theme:has(input:checked) .preview { box-shadow: 0 0 0 2px var(--ring-gap), 0 0 0 4px var(--ring); }
-    .themes { --ring-gap: var(--t-side); --ring: var(--t-side-strong); }
+    .top { padding: 16px; background: var(--t-side); }
+    h1 { margin: 0; color: var(--t-side-strong); font: 500 var(--text-xl)/1.2 var(--t-display); }
 
     .ptabs { display: flex; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--t-line); }
     .ptab {
@@ -62,9 +52,6 @@
     }
     .in::placeholder, #overrides input::placeholder { color: var(--t-muted); }
 
-    .css { margin-top: 12px; }
-    .css textarea { height: 184px; padding: 8px 12px; font: 400 12px/18px ui-monospace, Consolas, monospace; white-space: pre; resize: vertical; }
-
     .group { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 500; color: var(--t-text-2); }
     #workdays, #overrides { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
     #overrides { margin-top: 4px; }
@@ -82,7 +69,7 @@
     .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
     #status { flex: 1; min-height: 1lh; font-size: var(--text-md); }
     #status.ok { color: var(--t-good); }
-    #status.err, #backupStatus.err, #customStatus.err { color: var(--t-bad); }
+    #status.err { color: var(--t-bad); }
 
     .btn {
       height: 36px; padding: 0 16px; font: 500 var(--text-md)/1 var(--t-font); color: var(--t-text);
@@ -106,7 +93,6 @@
     #list button:hover { color: var(--t-bad); background: var(--t-hover); }
     .link { padding: 8px 0; font: 500 var(--text-md)/1.2 var(--t-font); color: var(--t-accent); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-    .backup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     #pageStatus { margin: 0; padding: 12px 16px; color: var(--t-note); background: var(--t-note-soft); }
     .foot { padding: 12px 16px; border-top: 1px solid var(--t-line); }
     .switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-md); color: var(--t-text-2); cursor: pointer; }
@@ -117,7 +103,6 @@
     .switch input:checked + .track::after { transform: translateX(12px); }
 
     :focus-visible, #workdays label:has(input:focus-visible), .switch:has(input:focus-visible) { outline: 2px solid var(--t-accent); outline-offset: 2px; border-radius: 4px; }
-    .theme:has(input:focus-visible) { outline: 2px solid var(--t-side-strong); outline-offset: 4px; border-radius: 4px; }
     .in:focus-visible, #overrides input:focus-visible { outline-offset: -1px; border-radius: var(--t-radius-sm); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
@@ -125,20 +110,11 @@
 <body>
   <header class="top">
     <h1>DeskTime Remaining</h1>
-    <fieldset class="themes" aria-label="Theme">
-      <label class="theme"><input type="radio" name="theme" value="daylight"><span class="preview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Daylight</label>
-      <label class="theme"><input type="radio" name="theme" value="timecard"><span class="preview" data-dtr-theme="timecard" aria-hidden="true"><b>6:12</b><i></i></span>Timecard</label>
-      <label class="theme"><input type="radio" name="theme" value="night"><span class="preview" data-dtr-theme="night" aria-hidden="true"><b>6:12</b><i></i></span>Night shift</label>
-      <label class="theme"><input type="radio" name="theme" value="custom"><span class="preview" id="customPreview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Custom</label>
-    </fieldset>
   </header>
 
   <div class="ptabs" role="tablist" aria-label="Sections">
       <button type="button" class="ptab" role="tab" id="tab-schedule" aria-controls="panel-schedule" aria-selected="true">Schedule</button>
-      <button type="button" class="ptab" role="tab" id="tab-days" aria-controls="panel-days" aria-selected="false" tabindex="-1">Days off</button>
-      <button type="button" class="ptab" role="tab" id="tab-custom" aria-controls="panel-custom" aria-selected="false" tabindex="-1">Custom theme</button>
-      <button type="button" class="ptab" role="tab" id="tab-backup" aria-controls="panel-backup" aria-selected="false" tabindex="-1">Backup</button>
-    </div>
+      <button type="button" class="ptab" role="tab" id="tab-days" aria-controls="panel-days" aria-selected="false" tabindex="-1">Days off</button>    </div>
 
   <main class="panel">
     <section id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule">
@@ -168,32 +144,6 @@
       </div>
       <ul id="list"></ul>
       <button id="prune" type="button" class="link" hidden></button>
-      <p class="hint">You can also right-click a day in the dashboard calendar, or use its Mark day button</p>
-    </section>
-
-    <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom" hidden>
-      <label class="field"><span>Layout and charts from</span><select id="customBase" class="in">
-        <option value="daylight">Daylight</option>
-        <option value="timecard">Timecard</option>
-        <option value="night">Night shift</option>
-      </select></label>
-      <label class="field css"><span>Your CSS</span><textarea id="customCss" class="in" spellcheck="false" autocomplete="off" placeholder=":root { --t-accent: #7a3e9d; }"></textarea></label>
-      <p class="hint">Start from the example, change its values, then save. Web links and imports are blocked, because they could send page content to another site.</p>
-      <div class="actions">
-        <button id="customExample" type="button" class="btn">Insert example</button>
-        <button id="customSave" type="button" class="btn primary">Save and use</button>
-      </div>
-      <div id="customStatus" class="hint" role="status"></div>
-    </section>
-
-    <section id="panel-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
-      <div class="backup">
-        <button id="export" type="button" class="btn">Export</button>
-        <button id="import" type="button" class="btn">Import</button>
-        <input id="importFile" type="file" accept="application/json,.json" hidden>
-      </div>
-      <p class="hint">The file holds every setting here, plus salary and leave figures.</p>
-      <div id="backupStatus" class="hint" role="status"></div>
     </section>
   </main>
 
@@ -202,7 +152,6 @@
     <label class="switch">Hide original DeskTime cards<input id="compact" type="checkbox" role="switch"><span class="track"></span></label>
   </footer>
 
-  <script src="custom.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

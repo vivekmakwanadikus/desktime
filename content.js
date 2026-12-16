@@ -51,18 +51,17 @@
     root.classList.toggle('dtr-compact', on);
     setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
   }
-  // dark.js sets dtr-compact at document_start from its cache (layout rules live there too), so the first paint is right
+  // If the layout never finishes (other page, slow load), show the cards anyway
+  setTimeout(() => document.documentElement.classList.add('dtr-ready'), 2000);
 
   chrome.storage.sync.get(DEFAULTS, (data) => {
     applySettings(data);
     scheduleUpdate();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.customTheme) scheduleUpdate();
     if (area !== 'sync') return;
     const data = {};
     for (const key of Object.keys(DEFAULTS)) if (changes[key]) data[key] = changes[key].newValue ?? DEFAULTS[key];
-    if (changes.theme) scheduleUpdate();
     if (Object.keys(data).length) {
       applySettings(data);
       scheduleUpdate();
@@ -558,7 +557,6 @@
       label: free ? (today ? 'Today' : entry.short) : remaining > 0 ? (today ? 'Left today' : future ? 'Planned' : 'Short of target') : remaining === 0 ? 'Target met' : target ? 'Over target' : 'Worked on a day off',
       value: free ? entry.label || 'Day off' : remaining >= 0 ? fmt(remaining) : `+${fmt(-remaining)}`,
       over: !free && remaining <= 0,
-      share: target ? min / target : 1,
       summary: free ? 'No target' : target ? `${fmt(min)} of ${fmt(target)} productive` : `${fmt(min)} productive`,
       away: !min && entry.status === 'leave' ? entry.label : '',
       work: atWork ? `${fmt(atWork)} at work, ${fmt(Math.max(0, atWork - min))} of it not productive` : '',
@@ -590,10 +588,10 @@
       facts.push({ label: 'Today’s target reached', value: rest > 0 ? clockAfter(rest) || 'Not today' : day.target ? 'Done' : 'No target', note: rest > 0 ? 'Without breaks' : '', tone: rest > 0 ? '' : 'pos' });
     }
     const atEnd = Math.round(month.total - month.required + month.ahead);
-    facts.push({
-      label: 'Month back on pace', value: month.gap >= 0 ? 'On pace' : clockAfter(-month.gap) || 'Not today', tone: month.gap >= 0 ? 'pos' : '',
-      note: month.ahead ? `${signed(atEnd)} at ${clockOf(endOfDayMin)} if you work until then` : `${signed(month.gap)} now`,
-    });
+    facts.push(month.ahead
+      ? { label: `Month balance at ${clockOf(endOfDayMin)}`, value: signed(atEnd), tone: atEnd >= 0 ? 'pos' : 'neg',
+        note: `${signed(month.gap)} now · if you work until ${clockOf(endOfDayMin)}` }
+      : { label: 'Month balance', value: signed(month.gap), tone: month.gap >= 0 ? 'pos' : 'neg', note: 'Now' });
     const rest = month.remaining - month.ahead;
     if (rest <= 0) facts.push({ label: 'Needed per day', value: 'None', note: `${fmt(-rest)} over the month target`, tone: 'pos' });
     else if (month.daysAfter > 0) facts.push({ label: 'Needed per day', value: fmt(rest / month.daysAfter), note: `For ${fmtDays(month.daysAfter)} after today` });
@@ -638,10 +636,8 @@
     }
 
     const mRange = monthRange(anchor);
-    const wRange = weekRange(anchor);
     const ym = monthKey(anchor);
     const month = daysOf(mRange);
-    const week = daysOf(wRange);
     const dayRange = { start: anchor, end: anchor };
     const dayKnown = view === 'day' || month.days;
     const entry = dayKnown ? dayEntry(anchor, monthOf(ym) || null, holidaysIn(dayRange, [monthOf(ym)]), live) : null;
@@ -658,12 +654,6 @@
       prev: pageLink(new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1), 'month'),
       next: pageLink(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1), 'month'),
     };
-    const short = d => d.toLocaleDateString([], { day: 'numeric', month: 'short' });
-    const weekModel = {
-      ...period(week, wRange, view === 'week'), title: today >= wRange.start && today <= wRange.end ? 'This week' : 'Week',
-      dates: `${short(wRange.start)} – ${short(wRange.end)}`,
-      prev: pageLink(addDays(wRange.start, -7), 'week'), next: pageLink(addDays(wRange.start, 7), 'week'),
-    };
     if (month.days) {
       monthModel.points = pacePoints(month.days, monthModel.total);
       monthModel.offset = (mRange.start.getDay() + 6) % 7;
@@ -677,13 +667,12 @@
         person: personKey() !== 'me' && !/\d{4}/.test(native) ? native : '',
         prev: pageLink(addDays(anchor, -1), 'day'), next: pageLink(addDays(anchor, 1), 'day'), now: pageLink(now, 'day'),
       },
-      day: entry ? { ...buildDay(entry, view), rest: [buildRest('week', weekModel), { ...buildRest('month', monthModel), prev: monthModel.prev, next: monthModel.next }] } : { state: month.state },
+      day: entry ? { ...buildDay(entry, view), rest: [{ ...buildRest('month', monthModel), prev: monthModel.prev, next: monthModel.next }] } : { state: month.state },
       facts: month.days ? buildFacts(month.days.find(d => d.today), monthModel) : { state: month.state },
       month: { ...monthModel, bar: !!barCard()?.querySelector('.nv-bar') },
-      week: weekModel,
       leave, pay,
-      calendar: month.days ? { days: month.days, offset: monthModel.offset, selected: toKey(anchor) } : { state: month.state },
-      detail: { view, day: pageLink(anchor, 'day'), week: pageLink(anchor, 'week'), month: pageLink(anchor, 'month') },
+      calendar: month.days ? { days: month.days, offset: monthModel.offset, selected: toKey(anchor), month: monthModel } : { state: month.state, month: monthModel },
+      detail: { view, day: pageLink(anchor, 'day'), month: pageLink(anchor, 'month') },
     };
   }
 
@@ -715,7 +704,7 @@
   const HIDDEN_CARDS = new Set(['Arrival time', 'Left time', 'Productive time', 'Desktime time', 'Time at work', 'Projects time',
     'Productivity', 'Effectiveness']);
 
-  // dark.js hides the cards (dtr-ready missing) until the layout is final: charts get one resize, then show
+  // Cards stay hidden (dtr-ready missing) until the layout is final: charts get one resize, then show
   let revealed = false;
   function reveal() {
     if (revealed) return;
@@ -743,7 +732,9 @@
     return grid;
   }
 
-  const REGIONS = ['header', 'day', 'facts', 'month', 'week', 'leave', 'pay', 'calendar', 'detail'];
+  // Region order; the column wrappers are display: contents
+  const COLUMNS = { rail: ['header', 'day', 'facts'], main: ['month', 'detail'], side: ['calendar', 'leave', 'pay'] };
+  const REGIONS = Object.values(COLUMNS).flat();
   let board = null;
   function mountBoard(grid) {
     if (board?.isConnected && board.nextElementSibling === grid) return;
@@ -752,7 +743,8 @@
       board.className = 'dtr';
       board.setAttribute('data-dtr-board', '');
       board.setAttribute('aria-label', 'Time summary');
-      board.innerHTML = `<div class="dtr-layout">${REGIONS.map(r => `<div data-r="${r}"></div>`).join('')}</div>`;
+      board.innerHTML = `<div class="dtr-layout">${Object.entries(COLUMNS).map(([col, regions]) =>
+        `<div class="dtr-col" data-col="${col}">${regions.map(r => `<div data-r="${r}"></div>`).join('')}</div>`).join('')}</div>`;
     }
     grid.before(board);
   }
@@ -774,10 +766,7 @@
   }
 
   function render(model) {
-    // A custom theme keeps the structure and drawings of the theme it starts from
-    const { dtrTheme: theme, dtrCustom } = document.documentElement.dataset;
-    model.header.custom = dtrCustom; // undefined: none saved, 'saved', or 'on'
-    for (const name of REGIONS) renderRegion(name, DTRBoard[name](model[name], theme));
+    for (const name of REGIONS) renderRegion(name, DTRBoard[name](model[name]));
   }
 
   // DeskTime's calendar is replaced only when ours was drawn from it
@@ -985,94 +974,6 @@
     });
   });
 
-  // Day menu (right-click, or the button on a day): mark as holiday, half day or clear
-  let menu = null;
-  let menuReturn = null;
-  function closeMenu(refocus = false) {
-    if (!menu) return;
-    menu.remove();
-    menu = null;
-    if (refocus && menuReturn?.isConnected) menuReturn.focus({ preventScroll: true });
-  }
-
-  function setDayKind(key, kind) {
-    const holidays = customHolidays.filter(d => d !== key);
-    const halfDays = customHalfDays.filter(d => d !== key);
-    if (kind === 'holidays') holidays.push(key);
-    if (kind === 'halfDays') halfDays.push(key);
-    chrome.storage.sync.set({ holidays: holidays.sort(), halfDays: halfDays.sort() });
-  }
-
-  function openMenu(key, x, y) {
-    closeMenu();
-    const current = customHolidays.includes(key) ? 'holidays' : customHalfDays.includes(key) ? 'halfDays' : null;
-    menu = document.createElement('div');
-    menu.className = 'dtr-menu';
-    menu.setAttribute('role', 'menu');
-    const header = document.createElement('div');
-    header.className = 'dtr-menu-head';
-    const [yy, mo, d] = key.split('-').map(Number);
-    header.textContent = new Date(yy, mo - 1, d).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-    header.setAttribute('aria-hidden', 'true');
-    menu.setAttribute('aria-label', `Mark ${header.textContent}`);
-    menu.appendChild(header);
-    for (const [kind, label] of [['holidays', 'Holiday'], ['halfDays', 'Half day'], [null, current ? 'Clear mark' : 'No mark']]) {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.setAttribute('role', 'menuitemradio');
-      item.setAttribute('aria-checked', String(current === kind));
-      item.className = 'dtr-menu-item';
-      item.textContent = label;
-      if (current === kind) {
-        const check = document.createElement('span');
-        check.setAttribute('aria-hidden', 'true');
-        check.textContent = '✓';
-        item.appendChild(check);
-      }
-      item.addEventListener('click', () => {
-        setDayKind(key, kind);
-        closeMenu(true);
-      });
-      menu.appendChild(item);
-    }
-    document.body.appendChild(menu);
-    menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
-    menu.querySelector('.dtr-menu-item').focus({ preventScroll: true });
-  }
-
-  document.addEventListener('contextmenu', e => {
-    const day = e.target.closest?.('[data-dtr-day]');
-    const td = e.target.closest?.('td[onclick]');
-    const key = day?.dataset.dtrDay || (td && cellDate(td));
-    if (!key) return;
-    e.preventDefault();
-    menuReturn = day?.matches('a') ? day : day?.querySelector('[data-dtr-mark]');
-    openMenu(key, e.clientX, e.clientY);
-  });
-  document.addEventListener('click', e => {
-    const mark = e.target.closest?.('[data-dtr-mark]');
-    if (mark) {
-      const box = mark.getBoundingClientRect();
-      menuReturn = mark;
-      openMenu(mark.closest('[data-dtr-day]').dataset.dtrDay, box.left, box.bottom + 4);
-      return;
-    }
-    const pick = e.target.closest?.('[data-dtr-theme-pick]');
-    if (pick) chrome.storage.sync.set({ theme: pick.dataset.dtrThemePick });
-    if (menu && !menu.contains(e.target)) closeMenu();
-  });
-  document.addEventListener('keydown', e => {
-    if (!menu) return;
-    if (e.key === 'Escape') closeMenu(true);
-    if (e.key === 'Tab') closeMenu(true);
-    const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (!move) return;
-    e.preventDefault();
-    const items = [...menu.querySelectorAll('.dtr-menu-item')];
-    items[(items.indexOf(document.activeElement) + move + items.length) % items.length].focus();
-  });
-
   // Eye button: money shows only while held (pointer, or Space/Enter for keyboard users)
   function setReveal(on) {
     for (const box of document.querySelectorAll('.dtr')) box.classList.toggle('dtr-reveal', on);
@@ -1126,7 +1027,6 @@
   document.addEventListener('focusout', e => {
     if (e.target.closest?.('[data-dtr-board]')) scheduleUpdate();
   });
-  window.addEventListener('scroll', () => closeMenu(), true);
 
   let timer = null;
   const observer = new MutationObserver(() => scheduleUpdate());

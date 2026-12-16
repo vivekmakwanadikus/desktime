@@ -19,18 +19,10 @@
     "default_popup": "popup.html",
     "default_title": "DeskTime Remaining Time"
   },
-  "web_accessible_resources": [
-    { "resources": ["fonts/*.woff2"], "matches": ["https://desktime.com/*", "https://*.desktime.com/*"] }
-  ],
   "content_scripts": [
     {
       "matches": ["https://desktime.com/app/*", "https://*.desktime.com/app/*"],
-      "css": ["themes.css", "board.css"],
-      "js": ["dark.js"],
-      "run_at": "document_start"
-    },
-    {
-      "matches": ["https://desktime.com/app/*", "https://*.desktime.com/app/*"],
+      "css": ["board.css"],
       "js": ["board.js", "content.js"],
       "run_at": "document_idle"
     }
