@@ -425,20 +425,6 @@
     return dayTargetMin[d.getDay()] ?? targetMin;
   }
 
-  // Working-day count and target minutes between two dates, inclusive
-  function span(from, to, holidays) {
-    let days = 0;
-    let min = 0;
-    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-    while (d <= to) {
-      const weight = dayWeight(d, holidays);
-      days += weight;
-      min += weight * targetFor(d);
-      d.setDate(d.getDate() + 1);
-    }
-    return { days, min };
-  }
-
   function isFullMonth(range) {
     const lastDay = new Date(range.start.getFullYear(), range.start.getMonth() + 1, 0);
     return range.start.getDate() === 1 && sameDay(range.end, lastDay);
@@ -471,18 +457,19 @@
     const key = toKey(date);
     const info = month?.info[key] || {};
     const todayKey = toKey(new Date());
-    const target = dayWeight(date, holidays) * targetFor(date);
     const isHoliday = holidays.some(h => sameDay(h, date));
     const offDay = isHoliday || !workDays.includes(date.getDay());
     const min = live.get(key) ?? info.min ?? 0;
     const away = !!month?.absent.includes(key) && !offDay;
+    const weight = away ? 0 : dayWeight(date, holidays);
+    const target = weight * targetFor(date);
     const half = customHalfDays.includes(key);
     const status = min && offDay ? 'extra' : isHoliday ? 'holiday' : away ? 'leave' : offDay ? 'off'
       : min && min >= target ? 'met' : min ? 'under' : '';
     const label = isHoliday ? 'Holiday' : away ? info.label || 'Absent' : '';
     const mark = half ? 'Half day' : offDay ? '' : month?.short.includes(key) ? 'Counts as leave' : month?.half.includes(key) ? 'Counts as half leave' : '';
     return {
-      key, date, day: date.getDate(), min, in: info.in, out: info.out, target, status, label, mark,
+      key, date, day: date.getDate(), min, in: info.in, out: info.out, weight, target, status, label, mark,
       today: key === todayKey, future: key > todayKey,
       name: date.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }),
       short: date.toLocaleDateString([], { weekday: 'short' }),
@@ -509,16 +496,17 @@
   }
 
   // Target, pace and projection of a week or month
-  function measure(range, total, holidays) {
+  function measure(range, total, days) {
     const now = new Date();
+    const todayKey = toKey(now);
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const { days: totalDays, min: target } = span(range.start, range.end, holidays);
+    const target = sumOf(days, 'target');
+    const totalDays = sumOf(days, 'weight');
     const inRange = today >= range.start && today <= range.end;
-    const from = today > range.start ? today : range.start;
-    const left = from > range.end ? { days: 0, min: 0 } : span(from, range.end, holidays);
-    const todayWeight = inRange ? dayWeight(today, holidays) : 0;
+    const futureDays = days.filter(day => day.key > todayKey);
+    const todayWeight = days.find(day => day.key === todayKey)?.weight ?? 0;
     // Target minutes due so far, today included
-    const required = target - left.min + todayWeight * targetFor(today);
+    const required = target - sumOf(futureDays, 'target');
     // Projection: continuous productive work from now until end of day
     const eod = new Date(now);
     eod.setHours(0, endOfDayMin, 0, 0);
@@ -526,7 +514,7 @@
     const past = today > range.end;
     // A finished period is judged on its full target, a future one is not judged
     const gap = Math.round(total - (past ? target : required));
-    return { total, target, totalDays, inRange, past, required, ahead, gap, remaining: target - total, daysAfter: left.days - todayWeight };
+    return { total, target, totalDays, inRange, past, required, ahead, gap, remaining: target - total, daysAfter: sumOf(futureDays, 'weight') };
   }
 
   function pacePoints(days, total) {
@@ -635,7 +623,7 @@
       const data = monthsOf(r);
       if (data.some(m => !m)) return { state: data.includes(undefined) ? 'loading' : 'failed' };
       const holidays = holidaysIn(r, data);
-      return { holidays, days: eachDay(r, d => dayEntry(d, monthOf(monthKey(d)), holidays, live)) };
+      return { days: eachDay(r, d => dayEntry(d, monthOf(monthKey(d)), holidays, live)) };
     };
 
     let anchor = range.start;
@@ -661,7 +649,7 @@
     const period = (data, r, isOpen) => {
       if (!data.days) return { state: data.state };
       const total = isOpen ? productive : sumOf(data.days, 'min');
-      const m = measure(r, total, data.holidays);
+      const m = measure(r, total, data.days);
       return { ...m, days: data.days, balance: !m.inRange && !m.past ? { tone: '', text: 'Not started' }
         : { tone: m.gap >= 0 ? 'pos' : 'neg', text: m.gap ? `${fmt(Math.abs(m.gap))} ${m.past ? (m.gap > 0 ? 'over target' : 'short of target') : m.gap > 0 ? 'ahead of pace' : 'behind pace'}` : m.past ? 'Target met' : 'On pace' } };
     };

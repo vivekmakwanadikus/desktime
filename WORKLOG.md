@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-16: Exclude DeskTime absences and leave from target hours
+
+- Agent: Codex (GPT-6). Recorded in the commit containing this entry.
+- Week and month balance and pace use daily targets that exclude DeskTime absence and leave dates. Low-hours attendance keeps its scheduled target.
+- Verified with a calendar fixture. Live DeskTime remains unverified.
+
 ## 2026-12-16: Subway tracks for productivity, version 1.1.1
 
 - Agent: Codex (GPT-6). Released in the commit containing this entry.
