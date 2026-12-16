@@ -1,0 +1,115 @@
+/* Theme tokens. Every other stylesheet uses only these variables. dark.js sets data-dtr-theme on <html>; a swatch sets it on itself to show that theme. */
+@font-face { font-family: "DTR Instrument"; src: url("chrome-extension://__MSG_@@extension_id__/fonts/instrument.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "DTR Bricolage"; src: url("chrome-extension://__MSG_@@extension_id__/fonts/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "DTR Hanken"; src: url("chrome-extension://__MSG_@@extension_id__/fonts/hanken.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "DTR Mono"; src: url("chrome-extension://__MSG_@@extension_id__/fonts/splinemono.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "DTR Newsreader"; src: url("chrome-extension://__MSG_@@extension_id__/fonts/newsreader.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+/* Daylight: office in morning light. Green is productive time. */
+html, [data-dtr-theme="daylight"] {
+  --t-bg: #f0f2f1;
+  --t-card: #ffffff;
+  --t-sunken: #f5f7f6;
+  --t-raised: #ffffff;
+  --t-hover: #e8edeb;
+  --t-line: #dde3e1;
+  --t-edge: #84918d;
+  --t-text: #13201c;
+  --t-text-2: #3d4b46;
+  --t-muted: #5a6863;
+  --t-accent: #0a6b55;
+  --t-accent-hover: #075643;
+  --t-accent-soft: #dcefe8;
+  --t-sun: #e8a21c;
+  --t-on-accent: #ffffff;
+  --t-good: #0a6b55;
+  --t-bad: #b23a26;
+  --t-bad-soft: #fbe9e4;
+  --t-note: #85560a;
+  --t-note-soft: #fbf0d6;
+  --t-side: #11241e;
+  --t-side-raised: #1f372f;
+  --t-side-text: #b3c4be;
+  --t-side-strong: #f2f7f5;
+  --t-font: "DTR Instrument", "Segoe UI", system-ui, sans-serif;
+  --t-display: "DTR Bricolage", var(--t-font);
+  --t-num: var(--t-font);
+  --t-figure-weight: 600;
+  --t-figure-track: -0.03em;
+  --t-radius: 20px;
+  --t-radius-sm: 10px;
+  --t-shadow-pop: 0 12px 32px rgb(19 32 28 / .16);
+  --t-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Timecard: paper time sheet, fountain-pen blue, red stamp. */
+[data-dtr-theme="timecard"] {
+  --t-bg: #e6e6e3;
+  --t-card: #fcfcfa;
+  --t-sunken: #f4f4f1;
+  --t-raised: #ffffff;
+  --t-hover: #eaeae6;
+  --t-line: #d9d9d4;
+  --t-edge: #85857d;
+  --t-text: #1c2233;
+  --t-text-2: #434859;
+  --t-muted: #5f5f5a;
+  --t-accent: #27479a;
+  --t-accent-hover: #1c367b;
+  --t-accent-soft: #dfe4f1;
+  --t-on-accent: #ffffff;
+  --t-good: #3a6427;
+  --t-bad: #a82f28;
+  --t-bad-soft: #f6dfd7;
+  --t-note: #7c5208;
+  --t-note-soft: #f5e6bf;
+  --t-side: #1b2236;
+  --t-side-raised: #2b3450;
+  --t-side-text: #b9bfd0;
+  --t-side-strong: #f7f3e8;
+  --t-display: "DTR Newsreader", Georgia, serif;
+  --t-figure-weight: 500;
+  --t-figure-track: -0.02em;
+  --t-radius: 0px;
+  --t-radius-sm: 2px;
+  --t-shadow-pop: 0 12px 32px rgb(28 34 51 / .18);
+}
+
+/* Night shift: graphite room, one desk lamp, instrument figures. */
+[data-dtr-theme="night"] {
+  --t-bg: #121314;
+  --t-card: #1a1b1d;
+  --t-sunken: #151617;
+  --t-raised: #27292c;
+  --t-hover: #242629;
+  --t-line: #2d2f33;
+  --t-edge: #70757d;
+  --t-text: #ecedee;
+  --t-text-2: #c3c6ca;
+  --t-muted: #9a9fa6;
+  --t-accent: #f2b04a;
+  --t-accent-hover: #f7c476;
+  --t-accent-soft: #3a2e19;
+  --t-on-accent: #1d1505;
+  --t-good: #79cf9f;
+  --t-bad: #f48a7c;
+  --t-bad-soft: #3a201d;
+  --t-note: #92b9ee;
+  --t-note-soft: #1d2a3c;
+  --t-side: #0c0d0e;
+  --t-side-raised: #212326;
+  --t-side-text: #a5a9af;
+  --t-side-strong: #f3f4f5;
+  --t-font: "DTR Hanken", "Segoe UI", system-ui, sans-serif;
+  --t-display: "DTR Hanken", "Segoe UI", system-ui, sans-serif;
+  --t-num: "DTR Mono", ui-monospace, Consolas, monospace;
+  --t-figure-face: var(--t-num);
+  --t-figure-gap: -.4em;
+  --t-figure-weight: 500;
+  --t-figure-track: -0.05em;
+  --t-radius: 6px;
+  --t-radius-sm: 3px;
+  --t-shadow-pop: 0 12px 32px rgb(0 0 0 / .5);
+}
+
+.dtr-swatch { background: linear-gradient(135deg, var(--t-sunken) 50%, var(--t-accent) 50%); }

@@ -1,21 +1,18 @@
 (() => {
-  // Graphite palette from it_admin's dark theme (it_admin/assets/it_admin.css, :root[data-theme="dark"])
-  const BG = 'oklch(17.5% 0.02 262)';
-  const SIDE = 'oklch(19.5% 0.022 262)';
-  const SURFACE = 'oklch(21% 0.024 262)';
-  const RAISED = 'oklch(26.5% 0.026 262)';
-  const BORDER = 'oklch(30% 0.024 262)';
-  const TEXT = 'oklch(93% 0.01 250)';
-  const MUTED = 'oklch(69% 0.022 256)';
-  const ACCENT = 'oklch(70% 0.14 255)';
-  const OK_TEXT = 'oklch(80% 0.11 165)';
+  // Colours resolve to the active theme in themes.css, so generated rules follow a theme change
+  const BG = 'var(--t-bg)';
+  const SURFACE = 'var(--t-card)';
+  const RAISED = 'var(--t-raised)';
+  const BORDER = 'var(--t-line)';
+  const TEXT = 'var(--t-text)';
+  const MUTED = 'var(--t-muted)';
 
   // DeskTime themes through --dt-* palette variables; inverting the gray scale recolors most of the app
   const BASE = `
     html.dtr-dark { color-scheme:dark;
-      --dt-gray50:${BG}; --dt-gray100:${RAISED}; --dt-gray150:${BORDER}; --dt-gray200:oklch(33% 0.026 262); --dt-gray250:oklch(44% 0.028 262);
-      --dt-gray300:oklch(52% 0.026 260); --dt-gray400:oklch(62% 0.024 258); --dt-gray500:${MUTED}; --dt-gray550:oklch(73% 0.02 256); --dt-gray600:oklch(78% 0.016 254);
-      --dt-gray700:oklch(84% 0.014 254); --dt-gray800:oklch(91% 0.01 250); --dt-gray900:oklch(95% 0.008 250);
+      --dt-gray50:${BG}; --dt-gray100:${RAISED}; --dt-gray150:${BORDER}; --dt-gray200:#34373b; --dt-gray250:#4c5056;
+      --dt-gray300:#5d6269; --dt-gray400:#7f848b; --dt-gray500:${MUTED}; --dt-gray550:#a5a9af; --dt-gray600:#b4b8bd;
+      --dt-gray700:#c3c6ca; --dt-gray800:#dddfe1; --dt-gray900:#ecedee;
       --dt-green100:#16281a; --dt-orange100:#33190f; --dt-red50:#2a1416; --dt-red100:#3a171a; --dt-yellow100:#33290c;
       --dt-azure100:#12263a; --dt-pink100:#2a1630; --dt-aqua100:#0f2a2c; --dt-yellow900:#fcd34d;
       --dt-background-primary:${SURFACE}; --dt-surface-background:${SURFACE};
@@ -29,122 +26,86 @@
     html.dtr-dark { background-color:${BG}; }
     html.dtr-dark body { background-color:${BG}; color:${TEXT}; }`;
 
-  // The it_admin (Cobalt) skin, always on: cool paper and cobalt in light, graphite in dark. Values are it_admin's
-  // (it_admin/assets/it_admin.css). Tokens first, rules below use only var(); fonts fall back to system faces
-  // because DeskTime pages load no web fonts of ours. The sidebar stays graphite in both themes (the logo is a white asset).
+  // DeskTime's own shell and cards in the active theme. Tokens come from themes.css, the board itself from board.css
   const SKIN = `
-    html.dtr-skin { color-scheme:light;
-      --sk-font-display:"Familjen Grotesk","IBM Plex Sans","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
-      --sk-font:"IBM Plex Sans","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
-      --sk-bg:oklch(96.2% 0.008 252); --sk-surface:oklch(99.2% 0.004 250); --sk-surface-2:oklch(97.4% 0.006 252);
-      --sk-raised:oklch(99.4% 0.003 250); --sk-field:oklch(99.4% 0.003 250);
-      --sk-border:oklch(90% 0.009 252); --sk-hover:oklch(97.2% 0.01 254); --sk-track:oklch(93.6% 0.011 252);
-      --sk-text:oklch(21% 0.028 262); --sk-text-2:oklch(36% 0.022 260); --sk-muted:oklch(50% 0.018 258);
-      --sk-primary:oklch(52% 0.19 258); --sk-primary-hover:oklch(47% 0.2 260); --sk-primary-soft:oklch(95% 0.028 256);
-      --sk-primary-deep:oklch(39% 0.16 260); --sk-on-primary:oklch(98.6% 0.005 250);
-      --sk-edge:oklch(62% 0.018 258); --sk-btn-edge:oklch(80% 0.016 254); --sk-btn-edge-hover:oklch(72% 0.02 254);
-      --sk-ok-text:oklch(45% 0.1 165); --sk-danger:oklch(53% 0.19 25);
-      --sk-shadow-card:0 1px 2px oklch(21% 0.028 262 / .06); --sk-shadow-tab:0 1px 2px oklch(21% 0.028 262 / .1);
-      --sk-shadow-key:0 2px 0 0 var(--sk-btn-edge), 0 4px 6px -4px oklch(21% 0.028 262 / .24), inset 0 1px 0 oklch(100% 0 0 / .9);
-      --sk-shadow-key-accent:0 2px 0 0 var(--sk-primary-deep), 0 4px 6px -4px oklch(30% 0.12 260 / .4), inset 0 1px 0 oklch(100% 0 0 / .2);
-      --sk-shadow-press:inset 0 1px 2px oklch(21% 0.028 262 / .16);
-      --sk-ease:cubic-bezier(.2, .7, .2, 1);
-      --sk-side:oklch(21% 0.024 262); --sk-side-text:oklch(80% 0.016 254); --sk-side-strong:oklch(95% 0.008 250);
-      --sk-side-hover:oklch(26.5% 0.026 262); --sk-side-active:oklch(26.5% 0.026 262); --sk-side-accent:oklch(70% 0.14 255); }
-    html.dtr-dark { color-scheme:dark;
-      --sk-bg:${BG}; --sk-surface:${SURFACE}; --sk-surface-2:${SIDE}; --sk-raised:${RAISED}; --sk-field:oklch(18.5% 0.022 262);
-      --sk-border:${BORDER}; --sk-hover:oklch(24.5% 0.026 262); --sk-track:${RAISED};
-      --sk-text:${TEXT}; --sk-text-2:oklch(82% 0.014 254); --sk-muted:${MUTED};
-      --sk-primary:${ACCENT}; --sk-primary-hover:oklch(76% 0.12 254); --sk-primary-soft:oklch(70% 0.14 255 / .15);
-      --sk-primary-deep:oklch(50% 0.14 258); --sk-on-primary:oklch(17% 0.03 262);
-      --sk-edge:oklch(58% 0.022 256); --sk-btn-edge:oklch(14% 0.02 262); --sk-btn-edge-hover:oklch(44% 0.03 260);
-      --sk-ok-text:${OK_TEXT}; --sk-danger:oklch(70% 0.16 25);
-      --sk-shadow-card:0 1px 2px oklch(0% 0 0 / .3); --sk-shadow-tab:0 1px 2px oklch(0% 0 0 / .4);
-      --sk-shadow-key:0 2px 0 0 var(--sk-btn-edge), 0 4px 6px -4px oklch(0% 0 0 / .5), inset 0 1px 0 oklch(100% 0 0 / .06);
-      --sk-shadow-key-accent:0 2px 0 0 var(--sk-primary-deep), 0 4px 6px -4px oklch(0% 0 0 / .5), inset 0 1px 0 oklch(100% 0 0 / .25);
-      --sk-shadow-press:inset 0 1px 2px oklch(0% 0 0 / .4);
-      --sk-side:${SIDE}; }
-    html.dtr-skin { background-color:var(--sk-bg); }
-    html.dtr-skin body, html.dtr-skin main, html.dtr-skin #content { background-color:var(--sk-bg) !important; color:var(--sk-text); }
-    html.dtr-compact:not(.dtr-ready) .dt-card--chart, html.dtr-compact:not(.dtr-ready) .dt-card--productivity-chart { visibility:hidden; }
-    html.dtr-compact [data-dtr-grid] { display:grid !important; grid-template-columns:minmax(0,1fr); gap:16px; margin:0 0 16px !important; }
-    html.dtr-compact [data-dtr-grid] > .col { width:auto; max-width:none; padding:0 !important; margin:0 !important; }
-    html.dtr-compact [data-dtr-grid] > [data-dtr-col="hide"] { display:none !important; }
-    html.dtr-compact [data-dtr-grid] .dt-card--chart .card-footer,
-    html.dtr-compact [data-dtr-grid] .dt-card--chart [class*="icon-circle-question"] { display:none !important; }
-    html.dtr-compact .dt-card--projects-chart { display:none !important; }
-    @media (min-width:1100px) {
-      html.dtr-compact [data-dtr-page] { display:grid; grid-template-columns:minmax(260px,1fr) minmax(0,4fr); gap:16px; }
-      html.dtr-compact [data-dtr-page] > * { grid-column:1 / -1; }
-      html.dtr-compact [data-dtr-page] > .alert { order:-2; }
-      html.dtr-compact [data-dtr-page] > [data-dtr-grid] { display:contents !important; }
-      html.dtr-compact [data-dtr-page] > [data-dtr-grid] > [data-dtr-col="hero"] { grid-column:1; order:-1; }
-      html.dtr-compact [data-dtr-page] > .dt-card--productivity-chart { grid-column:2; order:-1; margin:0 !important; }
-    }
+    html.dtr-skin { color-scheme:light; background-color:var(--t-bg); }
+    html.dtr-skin.dtr-dark { color-scheme:dark; }
+    html.dtr-skin:not(.dtr-dark) { --dt-background-primary:var(--t-card); --dt-surface-background:var(--t-card); }
+    html.dtr-skin body, html.dtr-skin main, html.dtr-skin #content { background-color:var(--t-bg) !important; color:var(--t-text); }
     html.dtr-skin body, html.dtr-skin [class*="dt-typography"], html.dtr-skin .nvd3 text,
-    html.dtr-skin .btn, html.dtr-skin input { font-family:var(--sk-font) !important; }
-    html.dtr-skin ::selection { background:var(--sk-primary-soft); color:var(--sk-text); }
-    html.dtr-skin #sidebar { background-color:var(--sk-side) !important; box-shadow:none; }
-    html.dtr-skin #sidebar .nav-link { color:var(--sk-side-text) !important; border-radius:6px; font-size:14px; font-weight:500; }
-    html.dtr-skin #sidebar .nav-link:hover { background-color:var(--sk-side-hover) !important; color:var(--sk-side-strong) !important; }
-    html.dtr-skin #sidebar .nav-link.active { background-color:var(--sk-side-active) !important; color:var(--sk-side-strong) !important;
-      border-color:transparent !important; outline:0; box-shadow:inset 2px 0 0 var(--sk-side-accent); }
-    html.dtr-skin nav.main-header .navbar { background-color:var(--sk-surface) !important; box-shadow:inset 0 -1px 0 var(--sk-border) !important; }
+    html.dtr-skin .btn, html.dtr-skin input { font-family:var(--t-font) !important; }
+    html.dtr-skin ::selection { background:var(--t-accent-soft); color:var(--t-text); }
+
+    html.dtr-compact:not(.dtr-ready) .dt-card--chart, html.dtr-compact:not(.dtr-ready) .dt-card--productivity-chart { visibility:hidden; }
+    html:not(.dtr-board) [data-dtr-board] { display:none; }
+    html.dtr-board.dtr-compact :is([data-dtr-covered], [data-dtr-grid][data-dtr-empty], .dt-card--projects-chart) { display:none !important; }
+    html.dtr-board.dtr-compact .date-and-period-select-nav :is(.title, .date-picker, .tabs-container) { display:none !important; }
+
+    html.dtr-board .date-and-period-select-nav :is(button, a.btn):has(> [class*="icon-circle-question"]:only-child),
+    html.dtr-board .date-and-period-select-nav div:has(> :is(button, a.btn):only-child > [class*="icon-circle-question"]:only-child) { display:none !important; }
+
+    html.dtr-skin #sidebar { background-color:var(--t-side) !important; box-shadow:none; }
+    html.dtr-skin #sidebar .nav-link { color:var(--t-side-text) !important; border-radius:var(--t-radius-sm); font:400 14px/20px var(--t-font); }
+    html.dtr-skin #sidebar .nav-link :is(span, i, svg) { color:inherit !important; }
+    html.dtr-skin #sidebar .nav-link:hover { background-color:var(--t-side-raised) !important; color:var(--t-side-strong) !important; }
+    html.dtr-skin #sidebar .nav-link.active { background-color:var(--t-side-raised) !important; color:var(--t-side-strong) !important;
+      border-color:transparent !important; outline:0; box-shadow:none; font-weight:500; }
+    html.dtr-skin #sidebar .nav-link:focus-visible { outline:2px solid var(--t-side-strong); outline-offset:-2px; }
+    html.dtr-skin nav.main-header .navbar { background-color:var(--t-card) !important; box-shadow:inset 0 -1px 0 var(--t-line) !important; }
     html.dtr-skin .top-bar-global-search .form-control, html.dtr-skin .twitter-typeahead .form-control {
-      background-color:var(--sk-field) !important; border:1px solid var(--sk-edge) !important; border-radius:6px; color:var(--sk-text) !important; }
-    html.dtr-skin .date-and-period-select-nav .title { font-family:var(--sk-font-display) !important; font-weight:600;
-      letter-spacing:-.02em; color:var(--sk-text) !important; }
-    html.dtr-skin .date-and-period-select-nav .date-picker { background-color:var(--sk-surface) !important; border:1px solid var(--sk-border) !important;
-      border-radius:6px !important; color:var(--sk-text) !important; box-shadow:var(--sk-shadow-card); }
-    html.dtr-skin .date-and-period-select-nav .date-picker * { color:var(--sk-text-2) !important; }
+      background-color:var(--t-sunken) !important; border:1px solid var(--t-edge) !important; border-radius:var(--t-radius-sm); color:var(--t-text) !important; }
+
+    html.dtr-skin .date-and-period-select-nav .title { font:500 28px/36px var(--t-display) !important; letter-spacing:-.02em; color:var(--t-text) !important; }
+    html.dtr-skin .date-and-period-select-nav .date-picker { background-color:var(--t-card) !important; border:1px solid var(--t-edge) !important;
+      border-radius:var(--t-radius-sm) !important; box-shadow:none; }
+    html.dtr-skin .date-and-period-select-nav .date-picker * { color:var(--t-text-2) !important; }
     html.dtr-skin .btn-secondary, html.dtr-skin .btn-light, html.dtr-skin #ai-summary-trigger-button {
-      color:var(--sk-text) !important; background:var(--sk-raised) !important; border:1px solid var(--sk-btn-edge) !important;
-      border-radius:6px !important; box-shadow:var(--sk-shadow-key) !important;
-      transition:transform 120ms var(--sk-ease), box-shadow 120ms var(--sk-ease), background-color 120ms var(--sk-ease), border-color 120ms var(--sk-ease); }
-    html.dtr-skin .btn-secondary:hover, html.dtr-skin .btn-light:hover, html.dtr-skin #ai-summary-trigger-button:hover {
-      background:var(--sk-hover) !important; border-color:var(--sk-btn-edge-hover) !important; transform:translateY(-1px); }
-    html.dtr-skin .btn-secondary:active, html.dtr-skin .btn-light:active, html.dtr-skin #ai-summary-trigger-button:active {
-      transform:translateY(1px); box-shadow:var(--sk-shadow-press) !important; }
-    html.dtr-skin .btn-primary { color:var(--sk-on-primary) !important; background:var(--sk-primary) !important;
-      border:1px solid var(--sk-primary-deep) !important; border-radius:6px !important; box-shadow:var(--sk-shadow-key-accent) !important; }
-    html.dtr-skin .btn-primary:hover { background:var(--sk-primary-hover) !important; }
-    html.dtr-skin .btn:focus-visible, html.dtr-skin #ai-summary-trigger-button:focus-visible { outline:2px solid var(--sk-primary); outline-offset:2px; }
-    html.dtr-skin #ai-summary-trigger-button span { background:none !important; color:inherit !important;
-      -webkit-text-fill-color:currentColor !important; font-size:14px; font-weight:500; }
-    html.dtr-skin #ai-summary-trigger-button i { color:inherit !important; }
-    html.dtr-skin .tabs-container { background-color:var(--sk-track) !important; border-radius:8px !important; padding:3px !important;
+      color:var(--t-text) !important; background:var(--t-card) !important; border:1px solid var(--t-edge) !important;
+      border-radius:var(--t-radius-sm) !important; box-shadow:none !important; transition:background-color 150ms var(--t-ease); }
+    html.dtr-skin .btn-secondary:hover, html.dtr-skin .btn-light:hover, html.dtr-skin #ai-summary-trigger-button:hover { background:var(--t-hover) !important; }
+    html.dtr-skin .btn-primary { color:var(--t-on-accent) !important; background:var(--t-accent) !important; border:1px solid transparent !important;
+      border-radius:var(--t-radius-sm) !important; box-shadow:none !important; }
+    html.dtr-skin .btn-primary:hover { background:var(--t-accent-hover) !important; }
+    html.dtr-skin .btn:focus-visible, html.dtr-skin #ai-summary-trigger-button:focus-visible { outline:2px solid var(--t-accent); outline-offset:2px; }
+    html.dtr-skin #ai-summary-trigger-button :is(span, i) { background:none !important; color:inherit !important; -webkit-text-fill-color:currentColor !important; }
+    html.dtr-skin .tabs-container { background-color:var(--t-hover) !important; border-radius:var(--t-radius-sm) !important; padding:4px !important;
       box-shadow:none !important; border:0 !important; }
-    html.dtr-skin .tabs-container .tab { border-radius:6px !important; color:var(--sk-muted) !important; font-size:13px !important;
-      font-weight:500 !important; background:transparent !important; box-shadow:none !important; }
-    html.dtr-skin .tabs-container .tab.active { background-color:var(--sk-raised) !important; color:var(--sk-text) !important;
-      box-shadow:var(--sk-shadow-tab) !important; }
-    html.dtr-skin .dt-card { background-color:var(--sk-surface) !important; color:var(--sk-text); border:0 !important; border-radius:8px !important;
-      box-shadow:inset 0 0 0 1px var(--sk-border), var(--sk-shadow-card) !important; }
-    @supports (corner-shape:bevel) { html.dtr-skin .dt-card { border-radius:14px 4px 14px 4px !important; corner-shape:bevel round bevel round; } }
-    html.dtr-skin .dt-card[data-dtr-card] { box-shadow:inset 0 0 0 1px color-mix(in oklch, var(--sk-primary) 30%, transparent), var(--sk-shadow-card) !important; }
+    html.dtr-skin .tabs-container .tab { border-radius:4px !important; color:var(--t-text-2) !important; background:transparent !important; box-shadow:none !important; }
+    html.dtr-skin .tabs-container .tab.active { background-color:var(--t-raised) !important; color:var(--t-text) !important; }
+
+    html.dtr-skin .dt-card { background-color:var(--t-card) !important; color:var(--t-text); border:1px solid var(--t-line) !important;
+      border-radius:var(--t-radius) !important; box-shadow:none !important; }
     html.dtr-skin .dt-card--chart { overflow:hidden; }
-    html.dtr-skin .dt-card--chart .dt-typography-h6 { font-size:13px; font-weight:500 !important; letter-spacing:.01em; color:var(--sk-muted) !important; }
-    html.dtr-skin .dt-card--chart .dt-typography-h3 { font-family:var(--sk-font-display) !important; font-size:36px; font-weight:600;
-      letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
-    html.dtr-skin .text-green400 { color:var(--sk-ok-text) !important; }
-    html.dtr-skin .text-red500 { color:var(--sk-danger) !important; }
-    html.dtr-skin .dt-card--chart [class*="icon-circle-question"] { opacity:.45; transition:opacity 120ms var(--sk-ease); }
-    html.dtr-skin .dt-card--chart:hover [class*="icon-circle-question"] { opacity:.9; }
-    html.dtr-skin .dt-card--chart .card-footer { background-color:transparent !important;
-      -webkit-mask-image:linear-gradient(#000,transparent); mask-image:linear-gradient(#000,transparent); }
-    html.dtr-skin .dt-card--chart .nvd3 .nv-area { opacity:1 !important; fill-opacity:.14 !important; stroke-width:1.5px !important; stroke-opacity:.9 !important; }
+    html.dtr-skin .dt-card .dt-typography-h6 { font-size:16px; line-height:24px; font-weight:500 !important; color:var(--t-text) !important; }
+    html.dtr-skin .dt-card--chart .dt-typography-h3 { font:500 28px/36px var(--t-num) !important; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+    html.dtr-skin .text-green400 { color:var(--t-good) !important; }
+    html.dtr-skin .text-red500 { color:var(--t-bad) !important; }
     html.dtr-skin .dt-card--productivity-chart .nv-bar { rx:2px; }
-    html.dtr-skin .nvd3 text { fill:var(--sk-muted); }
-    html.dtr-skin .nvd3 .nv-axis line, html.dtr-skin .nvd3 .nv-axis path { stroke:var(--sk-border); }
-    html.dtr-skin .dt-card--apps [class*="header-"] { background-color:var(--sk-surface-2) !important; border-top:0 !important;
-      border-bottom:1px solid var(--sk-border); color:var(--sk-text) !important; }
-    html.dtr-skin .dt-card--apps .header-productive { color:var(--sk-ok-text) !important; }
-    html.dtr-skin .dt-card--apps .header-unproductive { color:var(--sk-danger) !important; }
-    html.dtr-skin .dt-card--apps .header-neutral { color:var(--sk-muted) !important; }
-    @media (prefers-reduced-motion:reduce) {
-      html.dtr-skin .btn, html.dtr-skin #ai-summary-trigger-button, html.dtr-skin .dt-card--chart [class*="icon-circle-question"] { transition:none !important; }
-      html.dtr-skin .btn:hover, html.dtr-skin #ai-summary-trigger-button:hover { transform:none; }
-    }`;
+    html.dtr-board .dt-card--productivity-chart[data-dtr-placed][data-dtr-tracks] .nv-bar { opacity:0 !important; }
+    html.dtr-board .dt-card--productivity-chart[data-dtr-placed][data-dtr-tracks] .nv-y.nv-axis { visibility:hidden !important; }
+    /* content.js tags each bar by the meaning of its original DeskTime colour */
+    html.dtr-skin .nv-bar[data-dtr-bar="good"] { fill:var(--t-good) !important; }
+    html.dtr-skin .nv-bar[data-dtr-bar="bad"] { fill:var(--t-bad) !important; }
+    html.dtr-skin .nv-bar[data-dtr-bar="neutral"] { fill:var(--t-edge) !important; }
+    html.dtr-skin .dt-card--productivity-chart .interval {
+      background-image:none !important; background-color:var(--t-sunken) !important; border-color:var(--t-muted) !important; }
+    html.dtr-skin .dt-card--productivity-chart .interval.online { background-color:var(--t-edge) !important; }
+    html.dtr-skin .dt-card--productivity-chart .interval.now { background-color:var(--t-text) !important; }
+    html.dtr-board [data-dtr-anchor] { position:relative; }
+    /* content.js lays the card over its slot in the board; the slot shows through */
+    html.dtr-board .dt-card--productivity-chart[data-dtr-placed] { position:absolute !important; z-index:1; left:var(--dtr-x, 0); top:var(--dtr-y, 0);
+      width:var(--dtr-w) !important; max-width:none !important; margin:0 !important; background:none !important; border:0 !important; }
+    html.dtr-board .dt-card--productivity-chart[data-dtr-placed] :is(.card-body, .table-responsive, svg) { background:none !important; }
+    html.dtr-skin .nvtooltip { color:var(--t-text) !important; background:var(--t-raised) !important; border:1px solid var(--t-line) !important;
+      border-radius:var(--t-radius-sm) !important; box-shadow:var(--t-shadow-pop) !important; font-family:var(--t-font) !important; }
+    html.dtr-skin .nvd3 text { fill:var(--t-muted); }
+    html.dtr-skin .nvd3 .nv-axis line, html.dtr-skin .nvd3 .nv-axis path { stroke:var(--t-line); }
+    html.dtr-skin .dt-card--apps [class*="header-"] { background-color:var(--t-sunken) !important; border-top:0 !important;
+      border-bottom:1px solid var(--t-line); color:var(--t-text) !important; }
+    html.dtr-skin .dt-card--apps .header-productive { color:var(--t-good) !important; }
+    html.dtr-skin .dt-card--apps .header-unproductive { color:var(--t-bad) !important; }
+    html.dtr-skin .dt-card--apps .header-neutral { color:var(--t-muted) !important; }
+    @media (prefers-reduced-motion:reduce) { html.dtr-skin .btn, html.dtr-skin #ai-summary-trigger-button { transition:none !important; } }`;
 
   const COLOR_PROPS = ['color', 'fill', 'stroke'];
   const BORDER_PROPS = ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color'];
@@ -269,7 +230,7 @@
 
   let sheetCount = -1;
   function build() {
-    if (document.styleSheets.length === sheetCount) return;
+    if (document.styleSheets.length === sheetCount) return mount();
     sheetCount = document.styleSheets.length;
     const out = [];
     const rootVars = {};
@@ -302,6 +263,7 @@
     if (skin.textContent !== SKIN) skin.textContent = SKIN;
     if (enabled) document.documentElement.append(ensureStyle('dtr-dark-base'), ensureStyle('dtr-dark-generated'));
     document.documentElement.append(skin);
+    if (custom) document.documentElement.append(ensureStyle('dtr-custom'));
   }
 
   // chrome.storage answers asynchronously (bridge round trip), after the first paint. The page's own
@@ -327,8 +289,25 @@
     }
   }
 
-  let enabled = readCache().darkMode === true;
+  // Settings saved before version 1.2 hold a month theme and a dark switch instead of one theme
+  function pickTheme({ theme, monthTheme, darkMode }) {
+    if (['daylight', 'timecard', 'night', 'custom'].includes(theme)) return theme;
+    return monthTheme === 'graphite' || monthTheme === 'slate' || (darkMode && monthTheme !== 'paper') ? 'night' : 'daylight';
+  }
+
+  const cached = readCache();
+  let theme = pickTheme(cached);
+  let custom = cached.custom; // { base, out, dark }, checked and compiled by custom.js in the popup
+  let enabled;
+
   function apply() {
+    const own = theme === 'custom' && custom;
+    // Without a saved custom theme (another computer, for example) the choice falls back to Daylight
+    root.dataset.dtrTheme = own ? custom.base : theme === 'custom' ? 'daylight' : theme;
+    if (custom) root.dataset.dtrCustom = own ? 'on' : 'saved';
+    else delete root.dataset.dtrCustom;
+    ensureStyle('dtr-custom').textContent = own ? custom.out : '';
+    enabled = own ? custom.dark : theme === 'night';
     root.classList.add('dtr-skin');
     root.classList.toggle('dtr-dark', enabled);
     if (!enabled) return mount();
@@ -346,7 +325,7 @@
   setTimeout(() => root.classList.add('dtr-ready'), 2000);
 
   // Synchronous first paint from the cache
-  if (enabled) {
+  if (theme === 'night' || (theme === 'custom' && custom?.dark)) {
     try {
       const cached = localStorage.getItem(CSS_KEY);
       if (cached) ensureStyle('dtr-dark-generated').textContent = cached;
@@ -356,18 +335,25 @@
   }
   apply();
 
-  chrome.storage.sync.get({ darkMode: false, compactLayout: true }, (data) => {
-    enabled = data.darkMode;
-    writeCache({ darkMode: enabled });
+  chrome.storage.sync.get({ theme: '', darkMode: false, compactLayout: true, monthTheme: '' }, (data) => {
+    theme = pickTheme(data);
+    writeCache({ theme });
     setCompact(data.compactLayout !== false);
     apply();
   });
+  function setCustom(value) {
+    custom = value && { base: value.base, out: value.out, dark: value.dark };
+    writeCache({ custom });
+    apply();
+  }
+  chrome.storage.local.get({ customTheme: null }, (data) => setCustom(data.customTheme));
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.customTheme) setCustom(changes.customTheme.newValue);
     if (area !== 'sync') return;
     if (changes.compactLayout) setCompact(changes.compactLayout.newValue !== false);
-    if (!changes.darkMode) return;
-    enabled = !!changes.darkMode.newValue;
-    writeCache({ darkMode: enabled });
+    if (!changes.theme) return;
+    theme = pickTheme({ theme: changes.theme.newValue });
+    writeCache({ theme });
     apply();
   });
   // Stylesheets finish loading after document_start

@@ -4,328 +4,205 @@
   <meta charset="utf-8">
   <title>DeskTime Remaining Time</title>
   <meta name="description" content="Daily target, working days and days off for the DeskTime remaining-time card.">
+  <link rel="stylesheet" href="themes.css">
   <style>
-    /* Hallmark · shape: app screen · genre: modern-minimal · theme: brand (it_admin, Cobalt) · redesign: restyle
-     * nav: segmented tray · signature: the week row as keycaps, each day pressed on or off over its own target · states: default, hover, focus, active, disabled, error, saved
-     * axes: brand · contrast: pass · v2.0.0 */
-    /* Hallmark · pre-emit critique: P4 H4 E4 S3 R4 V3 · weakest: S, a settings popup is any tool's; the week row as pressed keycaps over their own targets is the part only this tool has, and the palette is it_admin's tokens verbatim so the two tools read as one product */
-    @import url("https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
-
-    /* Values are it_admin's (C:\laragon\www\it_admin\assets\it_admin.css); --ita-edge is the field edge at 3:1, which it_admin's lighter field border does not reach */
     :root {
-      color-scheme: light dark;
-      --ita-font-display: "Familjen Grotesk", system-ui, sans-serif;
-      --ita-font-body: "IBM Plex Sans", system-ui, sans-serif;
-      --ita-font-mono: "JetBrains Mono", ui-monospace, monospace;
-      --ita-dur-micro: 120ms;
-      --ita-dur-short: 180ms;
-      --ita-ease: cubic-bezier(.2, .7, .2, 1);
-
-      --ita-bg: oklch(96.2% 0.008 252);
-      --ita-surface: oklch(99.2% 0.004 250);
-      --ita-surface-2: oklch(97.4% 0.006 252);
-      --ita-raised: oklch(99.4% 0.003 250);
-      --ita-border: oklch(90% 0.009 252);
-      --ita-line-soft: oklch(94% 0.008 252);
-      --ita-hover: oklch(97.2% 0.01 254);
-      --ita-text: oklch(21% 0.028 262);
-      --ita-text-2: oklch(36% 0.022 260);
-      --ita-muted: oklch(50% 0.018 258);
-      --ita-primary: oklch(52% 0.19 258);
-      --ita-primary-hover: oklch(47% 0.2 260);
-      --ita-primary-soft: oklch(95% 0.028 256);
-      --ita-primary-deep: oklch(39% 0.16 260);
-      --ita-on-primary: oklch(98.6% 0.005 250);
-      --ita-danger: oklch(53% 0.19 25);
-      --ita-ok-text: oklch(45% 0.1 165);
-      --ita-warn-soft: oklch(96% 0.045 82);
-      --ita-warn-edge: oklch(85% 0.09 78);
-      --ita-warn-text: oklch(48% 0.11 60);
-      --ita-field-bg: oklch(99.4% 0.003 250);
-      --ita-edge: oklch(62% 0.018 258);
-      --ita-btn-edge: oklch(80% 0.016 254);
-      --ita-btn-edge-hover: oklch(72% 0.02 254);
-      --ita-shadow-card: 0 1px 2px oklch(21% 0.028 262 / .06);
-      --ita-shadow-tab: 0 1px 2px oklch(21% 0.028 262 / .1);
-      --ita-shadow-key: 0 2px 0 0 var(--ita-btn-edge), 0 4px 6px -4px oklch(21% 0.028 262 / .24), inset 0 1px 0 oklch(100% 0 0 / .9);
-      --ita-shadow-key-accent: 0 2px 0 0 var(--ita-primary-deep), 0 4px 6px -4px oklch(30% 0.12 260 / .4), inset 0 1px 0 oklch(100% 0 0 / .2);
-      --ita-shadow-press: inset 0 1px 2px oklch(21% 0.028 262 / .16);
-      --ita-scroll-thumb: oklch(83% 0.012 252);
-
-      --ita-radius: 8px;
-      --ita-radius-sm: 6px;
+      color-scheme: light;
+      --micro: 120ms;
+      --short: 180ms;
       --text-sm: 12px;
       --text-md: 13px;
       --text-lg: 14px;
-      --text-xl: 17px;
-      --space-1: 4px;
-      --space-2: 8px;
-      --space-3: 12px;
-      --space-4: 16px;
-      --space-5: 24px;
+      --text-xl: 18px;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --ita-bg: oklch(17.5% 0.02 262);
-        --ita-surface: oklch(21% 0.024 262);
-        --ita-surface-2: oklch(19.5% 0.022 262);
-        --ita-raised: oklch(26.5% 0.026 262);
-        --ita-border: oklch(30% 0.024 262);
-        --ita-line-soft: oklch(25.5% 0.024 262);
-        --ita-hover: oklch(24.5% 0.026 262);
-        --ita-text: oklch(93% 0.01 250);
-        --ita-text-2: oklch(82% 0.014 254);
-        --ita-muted: oklch(69% 0.022 256);
-        --ita-primary: oklch(70% 0.14 255);
-        --ita-primary-hover: oklch(76% 0.12 254);
-        --ita-primary-soft: oklch(70% 0.14 255 / .15);
-        --ita-primary-deep: oklch(50% 0.14 258);
-        --ita-on-primary: oklch(17% 0.03 262);
-        --ita-danger: oklch(70% 0.16 25);
-        --ita-ok-text: oklch(80% 0.11 165);
-        --ita-warn-soft: oklch(78% 0.14 75 / .16);
-        --ita-warn-edge: oklch(78% 0.14 75 / .45);
-        --ita-warn-text: oklch(82% 0.13 80);
-        --ita-field-bg: oklch(18.5% 0.022 262);
-        --ita-edge: oklch(58% 0.022 256);
-        --ita-btn-edge: oklch(14% 0.02 262);
-        --ita-btn-edge-hover: oklch(44% 0.03 260);
-        --ita-shadow-card: 0 1px 2px oklch(0% 0 0 / .3);
-        --ita-shadow-tab: 0 1px 2px oklch(0% 0 0 / .4);
-        --ita-shadow-key: 0 2px 0 0 var(--ita-btn-edge), 0 4px 6px -4px oklch(0% 0 0 / .5), inset 0 1px 0 oklch(100% 0 0 / .06);
-        --ita-shadow-key-accent: 0 2px 0 0 var(--ita-primary-deep), 0 4px 6px -4px oklch(0% 0 0 / .5), inset 0 1px 0 oklch(100% 0 0 / .25);
-        --ita-shadow-press: inset 0 1px 2px oklch(0% 0 0 / .4);
-        --ita-scroll-thumb: oklch(33% 0.026 262);
-      }
-    }
+    :root[data-dtr-theme="night"] { color-scheme: dark; }
     * { box-sizing: border-box; }
     html, body { margin: 0; overflow-x: clip; }
     body {
-      width: 360px; min-height: 480px; max-height: 600px; display: flex; flex-direction: column;
-      background: var(--ita-bg); color: var(--ita-text); font: var(--text-lg)/1.45 var(--ita-font-body);
-      -webkit-font-smoothing: antialiased;
-      caret-color: var(--ita-primary); scrollbar-color: var(--ita-scroll-thumb) transparent;
+      width: 360px; max-height: 600px; display: flex; flex-direction: column;
+      background: var(--t-bg); color: var(--t-text); font: var(--text-lg)/1.45 var(--t-font);
+      caret-color: var(--t-accent); accent-color: var(--t-accent);
     }
-    ::selection { color: var(--ita-text); background: var(--ita-primary-soft); }
     [hidden] { display: none !important; }
 
-    .top { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3); background: var(--ita-surface); }
-    .brand-mark {
-      width: 32px; height: 32px; flex: none; display: grid; place-items: center; color: var(--ita-on-primary);
-      background: var(--ita-primary); border-radius: var(--ita-radius-sm); box-shadow: var(--ita-shadow-key-accent);
-    }
-    .brand-mark svg { width: 20px; height: 20px; }
-    .brand-mark .ring { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
-    h1 {
-      margin: 0; min-width: 0; font-family: var(--ita-font-display); font-size: var(--text-xl); font-weight: 600;
-      letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; overflow-wrap: break-word;
-    }
+    .top { padding: 16px 16px 12px; color: var(--t-side-text); background: var(--t-side); }
+    h1 { margin: 0 0 12px; color: var(--t-side-strong); font: 500 var(--text-xl)/1.2 var(--t-display); }
 
-    .tabbar { padding: 0 var(--space-4) var(--space-3); background: var(--ita-surface); border-bottom: 1px solid var(--ita-border); }
-    .ptabs { display: flex; gap: var(--space-1); padding: var(--space-1); background: var(--ita-bg); border-radius: var(--ita-radius); }
+    /* Each swatch carries its own theme, so it is a true preview */
+    .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
+    .theme { position: relative; display: grid; gap: 4px; font-size: var(--text-sm); cursor: pointer; }
+    .theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .preview {
+      display: grid; align-content: end; gap: 4px; height: 56px; padding: 8px; background: var(--t-bg);
+      border-radius: 8px; transition: box-shadow var(--micro) var(--t-ease);
+    }
+    .preview b { color: var(--t-text); font: var(--t-figure-weight) 18px/1 var(--t-figure-face, var(--t-display)); letter-spacing: var(--t-figure-track); font-variant-numeric: tabular-nums; }
+    .preview i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--t-accent) 72%, var(--t-line) 72%); }
+    .theme:hover { color: var(--t-side-strong); }
+    .theme:has(input:checked) { color: var(--t-side-strong); font-weight: 500; }
+    .theme:has(input:checked) .preview { box-shadow: 0 0 0 2px var(--ring-gap), 0 0 0 4px var(--ring); }
+    .themes { --ring-gap: var(--t-side); --ring: var(--t-side-strong); }
+
+    .ptabs { display: flex; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--t-line); }
     .ptab {
-      flex: 1; min-height: 28px; padding: var(--space-1) var(--space-3); font: 500 var(--text-md)/1.2 var(--ita-font-body); color: var(--ita-muted);
-      background: transparent; border: 0; border-radius: var(--ita-radius-sm); cursor: pointer; white-space: nowrap;
-      transition: color var(--ita-dur-micro) var(--ita-ease), background-color var(--ita-dur-micro) var(--ita-ease);
+      min-height: 40px; padding: 0; font: 500 var(--text-md)/1.2 var(--t-font); color: var(--t-muted);
+      background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer;
+      transition: color var(--micro) var(--t-ease);
     }
-    .ptab:hover { color: var(--ita-text); }
-    .ptab[aria-selected="true"] { color: var(--ita-text); background: var(--ita-raised); box-shadow: var(--ita-shadow-tab); }
+    .ptab:hover { color: var(--t-text); }
+    .ptab[aria-selected="true"] { color: var(--t-text); border-bottom-color: var(--t-accent); }
 
-    .panel { flex: 1; min-height: 0; overflow: auto; padding: var(--space-4); }
-    .ita-card {
-      overflow: hidden; color: var(--ita-text); background: var(--ita-surface); border: 1px solid var(--ita-border);
-      border-radius: var(--ita-radius); box-shadow: var(--ita-shadow-card);
-    }
-    @supports (corner-shape: bevel) {
-      .ita-card { border-radius: 14px 4px 14px 4px; corner-shape: bevel round bevel round; }
-    }
-    .ita-card-body { padding: var(--space-4); }
-    .ita-card-body + .ita-card-body { border-top: 1px solid var(--ita-border); }
-
-    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-    .field { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
-    .field:last-child { grid-column: 1 / -1; }
-    .field span { font-size: var(--text-md); font-weight: 500; color: var(--ita-text-2); }
-    .fields .in { font-family: var(--ita-font-mono); font-size: var(--text-md); }
+    .panel { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+    .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+    .field { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: var(--text-sm); font-weight: 500; color: var(--t-text-2); }
 
     .in, #overrides input {
-      width: 100%; height: 36px; padding: 0 var(--space-3); font: inherit; color: var(--ita-text);
-      background: var(--ita-field-bg); border: 1px solid var(--ita-edge); border-radius: var(--ita-radius-sm);
-      font-variant-numeric: tabular-nums;
+      width: 100%; height: 36px; padding: 0 12px; font: 400 var(--text-md)/1 var(--t-num); color: var(--t-text);
+      background: var(--t-card); border: 1px solid var(--t-edge); border-radius: var(--t-radius-sm); font-variant-numeric: tabular-nums;
     }
-    .in::placeholder, #overrides input::placeholder { color: var(--ita-muted); }
-    .in:disabled, #overrides input:disabled { opacity: .55; cursor: not-allowed; }
+    .in::placeholder, #overrides input::placeholder { color: var(--t-muted); }
 
-    #workdays, #overrides { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
-    #overrides { margin-top: var(--space-2); }
-    #overrides input { height: 32px; padding: 0; text-align: center; font-family: var(--ita-font-mono); font-size: var(--text-sm); }
+    .css { margin-top: 12px; }
+    .css textarea { height: 184px; padding: 8px 12px; font: 400 12px/18px ui-monospace, Consolas, monospace; white-space: pre; resize: vertical; }
+
+    .group { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 500; color: var(--t-text-2); }
+    #workdays, #overrides { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    #overrides { margin-top: 4px; }
+    #overrides input { height: 32px; padding: 0; text-align: center; font-size: var(--text-sm); }
     #workdays label {
-      position: relative; display: grid; place-items: center; min-height: 32px; color: var(--ita-text-2);
-      background: var(--ita-raised); border: 1px solid var(--ita-btn-edge); border-radius: var(--ita-radius-sm);
-      box-shadow: var(--ita-shadow-key); font: 500 var(--text-sm)/1 var(--ita-font-display); cursor: pointer; user-select: none;
-      transition: transform var(--ita-dur-micro) var(--ita-ease), box-shadow var(--ita-dur-micro) var(--ita-ease),
-        background-color var(--ita-dur-micro) var(--ita-ease), border-color var(--ita-dur-micro) var(--ita-ease);
+      position: relative; display: grid; place-items: center; min-height: 32px; color: var(--t-muted);
+      border: 1px solid var(--t-line); border-radius: var(--t-radius-sm); font-size: var(--text-sm); cursor: pointer; user-select: none;
+      transition: background-color var(--micro) var(--t-ease), color var(--micro) var(--t-ease);
     }
-    #workdays label:hover { border-color: var(--ita-btn-edge-hover); transform: translateY(-1px); }
-    #workdays label:has(input:checked) {
-      color: var(--ita-primary); background: var(--ita-primary-soft); border-color: var(--ita-primary);
-      box-shadow: var(--ita-shadow-press); transform: translateY(1px);
-    }
+    #workdays label:hover { background: var(--t-hover); }
+    #workdays label:has(input:checked) { color: var(--t-on-accent); background: var(--t-accent); border-color: var(--t-accent); font-weight: 500; }
     #workdays input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-    .hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); line-height: 1.4; color: var(--ita-muted); }
+    .hint { margin: 8px 0 0; font-size: var(--text-sm); line-height: 1.4; color: var(--t-muted); }
 
-    .ita-actions {
-      display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-      padding: var(--space-3) var(--space-4); background: var(--ita-surface-2); border-top: 1px solid var(--ita-border);
-    }
+    .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
     #status { flex: 1; min-height: 1lh; font-size: var(--text-md); }
-    #status.ok { color: var(--ita-ok-text); }
-    #status.err { color: var(--ita-danger); }
+    #status.ok { color: var(--t-good); }
+    #status.err, #backupStatus.err, #customStatus.err { color: var(--t-bad); }
 
     .btn {
-      height: 36px; padding: 0 var(--space-4); font: 500 var(--text-lg)/1 var(--ita-font-body); color: var(--ita-text);
-      background: var(--ita-raised); border: 1px solid var(--ita-btn-edge); border-radius: var(--ita-radius-sm);
-      box-shadow: var(--ita-shadow-key); cursor: pointer; white-space: nowrap;
-      transition: transform var(--ita-dur-micro) var(--ita-ease), box-shadow var(--ita-dur-micro) var(--ita-ease),
-        background-color var(--ita-dur-micro) var(--ita-ease), border-color var(--ita-dur-micro) var(--ita-ease);
+      height: 36px; padding: 0 16px; font: 500 var(--text-md)/1 var(--t-font); color: var(--t-text);
+      background: var(--t-card); border: 1px solid var(--t-edge); border-radius: var(--t-radius-sm); cursor: pointer; white-space: nowrap;
+      transition: background-color var(--micro) var(--t-ease), transform var(--micro) var(--t-ease);
     }
-    .btn:hover:not(:disabled) { background: var(--ita-hover); border-color: var(--ita-btn-edge-hover); transform: translateY(-1px); }
-    .btn:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--ita-shadow-press); }
-    .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-    .btn.primary { color: var(--ita-on-primary); background: var(--ita-primary); border-color: var(--ita-primary-deep); box-shadow: var(--ita-shadow-key-accent); }
-    .btn.primary:hover:not(:disabled) { background: var(--ita-primary-hover); border-color: var(--ita-primary-deep); }
-    .btn.primary:active:not(:disabled) { box-shadow: var(--ita-shadow-press); }
+    .btn:hover { background: var(--t-hover); }
+    .btn:active { transform: scale(.98); }
+    .btn.primary { color: var(--t-on-accent); background: var(--t-accent); border-color: var(--t-accent); }
+    .btn.primary:hover { background: var(--t-accent-hover); }
 
-    .add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
-    .add > * { min-width: 0; }
-    .add .wide { grid-column: 1 / -1; }
-    #list { list-style: none; margin: 0; padding: 0; max-height: 208px; overflow-y: auto; border-top: 1px solid var(--ita-border); }
-    #list li {
-      display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; gap: var(--space-2);
-      min-height: 40px; border-bottom: 1px solid var(--ita-line-soft);
-    }
-    #list li.empty { display: block; padding: var(--space-3) 0; color: var(--ita-muted); font-size: var(--text-md); text-align: center; }
+    .add { display: grid; grid-template-columns: minmax(0, 1fr) 104px auto; gap: 8px; margin-bottom: 16px; }
+    #list { list-style: none; margin: 0; padding: 0; max-height: 208px; overflow-y: auto; border-top: 1px solid var(--t-line); }
+    #list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--t-line); }
+    #list li.empty { display: block; padding: 12px 0; color: var(--t-muted); font-size: var(--text-md); }
     #list .date { font-size: var(--text-md); font-variant-numeric: tabular-nums; }
-    .tag {
-      padding: 1px var(--space-2); font: 500 var(--text-sm)/1.5 var(--ita-font-display); border: 1px solid transparent; border-radius: 4px;
-    }
-    .tag.holidays { color: var(--ita-primary); background: var(--ita-primary-soft); }
-    .tag.halfDays { color: var(--ita-warn-text); background: var(--ita-warn-soft); border-color: var(--ita-warn-edge); }
-    #list button {
-      position: relative; width: 28px; height: 28px; padding: 0; font: inherit; font-size: var(--text-xl); line-height: 1;
-      color: var(--ita-muted); background: transparent; border: 0; border-radius: var(--ita-radius-sm); cursor: pointer;
-      transition: color var(--ita-dur-micro) var(--ita-ease), background-color var(--ita-dur-micro) var(--ita-ease);
-    }
-    #list button::after { content: ""; position: absolute; inset: -8px; }
-    #list button:hover { color: var(--ita-danger); background: var(--ita-hover); }
-    .link {
-      margin-top: var(--space-2); padding: var(--space-2) 0; font: 500 var(--text-md)/1.2 var(--ita-font-body); color: var(--ita-primary);
-      background: none; border: 0; text-decoration: underline; text-decoration-color: var(--ita-muted); text-underline-offset: .2em; cursor: pointer;
-    }
-    .link:hover { color: var(--ita-primary-hover); }
+    .tag { padding: 0 8px; font: 500 var(--text-sm)/20px var(--t-font); border-radius: 4px; }
+    .tag.holidays { color: var(--t-accent); background: var(--t-accent-soft); }
+    .tag.halfDays { color: var(--t-note); background: var(--t-note-soft); }
+    #list button { width: 32px; height: 32px; padding: 0; font: 400 18px/1 var(--t-font); color: var(--t-muted); background: none; border: 0; border-radius: var(--t-radius-sm); cursor: pointer; }
+    #list button:hover { color: var(--t-bad); background: var(--t-hover); }
+    .link { padding: 8px 0; font: 500 var(--text-md)/1.2 var(--t-font); color: var(--t-accent); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-    .backup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-    #backupStatus { min-height: 1lh; margin: 0; padding: 0 var(--space-4) var(--space-4); }
-    #backupStatus.err { color: var(--ita-danger); }
-
-    .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--ita-surface); border-top: 1px solid var(--ita-border); }
-    .switch { position: relative; display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--text-md); color: var(--ita-text-2); border-radius: var(--ita-radius-sm); cursor: pointer; }
+    .backup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #pageStatus { margin: 0; padding: 12px 16px; color: var(--t-note); background: var(--t-note-soft); }
+    .foot { padding: 12px 16px; border-top: 1px solid var(--t-line); }
+    .switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-md); color: var(--t-text-2); cursor: pointer; }
     .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-    .track {
-      position: relative; flex: none; width: 32px; height: 20px; border-radius: 999px; background: var(--ita-edge);
-      transition: background-color var(--ita-dur-short) var(--ita-ease);
-    }
-    .track::after {
-      content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-      background: var(--ita-raised); transition: transform var(--ita-dur-short) var(--ita-ease);
-    }
-    .switch input:checked + .track { background: var(--ita-primary); }
+    .track { position: relative; flex: none; width: 32px; height: 20px; border-radius: 10px; background: var(--t-edge); transition: background-color var(--short) var(--t-ease); }
+    .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--t-card); transition: transform var(--short) var(--t-ease); }
+    .switch input:checked + .track { background: var(--t-accent); }
     .switch input:checked + .track::after { transform: translateX(12px); }
 
-    .in:focus-visible, #overrides input:focus-visible { outline: 2px solid var(--ita-primary); outline-offset: -1px; }
-    .btn:focus-visible, .ptab:focus-visible, #list button:focus-visible, .link:focus-visible,
-    #workdays label:has(input:focus-visible), .switch:has(input:focus-visible) { outline: 2px solid var(--ita-primary); outline-offset: 2px; }
-    @media (prefers-reduced-motion: reduce) {
-      * { transition: none !important; }
-      .btn:hover:not(:disabled), #workdays label:hover { transform: none; }
-    }
+    :focus-visible, #workdays label:has(input:focus-visible), .switch:has(input:focus-visible) { outline: 2px solid var(--t-accent); outline-offset: 2px; border-radius: 4px; }
+    .theme:has(input:focus-visible) { outline: 2px solid var(--t-side-strong); outline-offset: 4px; border-radius: 4px; }
+    .in:focus-visible, #overrides input:focus-visible { outline-offset: -1px; border-radius: var(--t-radius-sm); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
   <header class="top">
-    <div class="brand-mark">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle class="ring" cx="12" cy="12" r="6.5" stroke-width="2.2" opacity=".35"/>
-        <path class="ring" d="M12 5.5A6.5 6.5 0 1 1 5.5 12" stroke-width="2.2"/>
-        <path class="ring" d="M12 8.6V12h2.4" stroke-width="1.6"/>
-      </svg>
-    </div>
     <h1>DeskTime Remaining</h1>
+    <fieldset class="themes" aria-label="Theme">
+      <label class="theme"><input type="radio" name="theme" value="daylight"><span class="preview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Daylight</label>
+      <label class="theme"><input type="radio" name="theme" value="timecard"><span class="preview" data-dtr-theme="timecard" aria-hidden="true"><b>6:12</b><i></i></span>Timecard</label>
+      <label class="theme"><input type="radio" name="theme" value="night"><span class="preview" data-dtr-theme="night" aria-hidden="true"><b>6:12</b><i></i></span>Night shift</label>
+      <label class="theme"><input type="radio" name="theme" value="custom"><span class="preview" id="customPreview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Custom</label>
+    </fieldset>
   </header>
 
-  <div class="tabbar">
-    <div class="ptabs" role="tablist" aria-label="Sections">
+  <div class="ptabs" role="tablist" aria-label="Sections">
       <button type="button" class="ptab" role="tab" id="tab-schedule" aria-controls="panel-schedule" aria-selected="true">Schedule</button>
       <button type="button" class="ptab" role="tab" id="tab-days" aria-controls="panel-days" aria-selected="false" tabindex="-1">Days off</button>
+      <button type="button" class="ptab" role="tab" id="tab-custom" aria-controls="panel-custom" aria-selected="false" tabindex="-1">Custom theme</button>
       <button type="button" class="ptab" role="tab" id="tab-backup" aria-controls="panel-backup" aria-selected="false" tabindex="-1">Backup</button>
     </div>
-  </div>
 
   <main class="panel">
     <section id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule">
-      <div class="ita-card">
-        <div class="ita-card-body fields">
-          <label class="field"><span>Daily target</span><input id="target" class="in" placeholder="8:30" autocomplete="off"></label>
-          <label class="field"><span>End of day (24h)</span><input id="eod" class="in" placeholder="18:30" autocomplete="off"></label>
-          <label class="field"><span>Start of day (24h)</span><input id="sod" class="in" placeholder="optional" autocomplete="off"></label>
-        </div>
-        <div class="ita-card-body">
-          <div id="workdays" role="group" aria-label="Working days"></div>
-          <div id="overrides" role="group" aria-label="Per-day targets"></div>
-          <p class="hint">Per-day target, e.g. 6:00. Blank uses the daily target.</p>
-        </div>
-        <div class="ita-actions">
-          <div id="status" role="status"></div>
-          <button id="save" type="button" class="btn primary">Save</button>
-        </div>
+      <div class="fields">
+        <label class="field"><span>Daily target</span><input id="target" class="in" placeholder="8:30" autocomplete="off"></label>
+        <label class="field"><span>Day starts</span><input id="sod" class="in" placeholder="Optional" autocomplete="off"></label>
+        <label class="field"><span>Day ends</span><input id="eod" class="in" placeholder="18:30" autocomplete="off"></label>
+      </div>
+      <p class="group">Working days and their targets</p>
+      <div id="workdays" role="group" aria-label="Working days"></div>
+      <div id="overrides" role="group" aria-label="Target for each day"></div>
+      <p class="hint">Times are 24-hour. A blank day uses the daily target.</p>
+      <div class="actions">
+        <div id="status" role="status"></div>
+        <button id="save" type="button" class="btn primary">Save</button>
       </div>
     </section>
 
     <section id="panel-days" role="tabpanel" aria-labelledby="tab-days" hidden>
-      <div class="ita-card">
-        <div class="ita-card-body add">
-          <input id="holiday" class="in wide" type="date" aria-label="Date">
-          <select id="kind" class="in" aria-label="Type">
-            <option value="holidays">Holiday</option>
-            <option value="halfDays">Half day</option>
-          </select>
-          <button id="add" type="button" class="btn primary">Add</button>
-        </div>
-        <div class="ita-card-body">
-          <ul id="list"></ul>
-          <button id="prune" type="button" class="link" hidden></button>
-          <p class="hint">Tip: right-click a day in the DeskTime calendar to mark it.</p>
-        </div>
+      <div class="add">
+        <input id="holiday" class="in" type="date" aria-label="Date">
+        <select id="kind" class="in" aria-label="Type">
+          <option value="holidays">Holiday</option>
+          <option value="halfDays">Half day</option>
+        </select>
+        <button id="add" type="button" class="btn primary">Add</button>
       </div>
+      <ul id="list"></ul>
+      <button id="prune" type="button" class="link" hidden></button>
+      <p class="hint">You can also right-click a day in the dashboard calendar, or use its Mark day button</p>
+    </section>
+
+    <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom" hidden>
+      <label class="field"><span>Layout and charts from</span><select id="customBase" class="in">
+        <option value="daylight">Daylight</option>
+        <option value="timecard">Timecard</option>
+        <option value="night">Night shift</option>
+      </select></label>
+      <label class="field css"><span>Your CSS</span><textarea id="customCss" class="in" spellcheck="false" autocomplete="off" placeholder=":root { --t-accent: #7a3e9d; }"></textarea></label>
+      <p class="hint">Start from the example, change its values, then save. Web links and imports are blocked, because they could send page content to another site.</p>
+      <div class="actions">
+        <button id="customExample" type="button" class="btn">Insert example</button>
+        <button id="customSave" type="button" class="btn primary">Save and use</button>
+      </div>
+      <div id="customStatus" class="hint" role="status"></div>
     </section>
 
     <section id="panel-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
-      <div class="ita-card">
-        <div class="ita-card-body backup">
-          <button id="export" type="button" class="btn">Export</button>
-          <button id="import" type="button" class="btn">Import</button>
-          <input id="importFile" type="file" accept="application/json,.json" hidden>
-        </div>
-        <div id="backupStatus" class="hint" role="status"></div>
+      <div class="backup">
+        <button id="export" type="button" class="btn">Export</button>
+        <button id="import" type="button" class="btn">Import</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
       </div>
+      <p class="hint">The file holds every setting here, plus salary and leave figures.</p>
+      <div id="backupStatus" class="hint" role="status"></div>
     </section>
   </main>
 
+  <p id="pageStatus" class="hint" role="status" hidden></p>
   <footer class="foot">
-    <label class="switch"><input id="dark" type="checkbox" role="switch"><span class="track"></span>Dark theme</label>
-    <label class="switch"><input id="compact" type="checkbox" role="switch"><span class="track"></span>Compact layout</label>
+    <label class="switch">Hide original DeskTime cards<input id="compact" type="checkbox" role="switch"><span class="track"></span></label>
   </footer>
 
+  <script src="custom.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
