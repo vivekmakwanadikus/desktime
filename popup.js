@@ -11,6 +11,7 @@ function selectTab(tab, focus) {
     document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
   }
   if (focus) tab.focus();
+  document.querySelector('.panel').scrollTop = 0;
 }
 tabs.forEach((tab, i) => {
   tab.addEventListener('click', () => selectTab(tab));
@@ -37,7 +38,58 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 // Every synced setting with its default; also the set of keys covered by export/import
-const SETTINGS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], theme: '', compactLayout: true, salaries: {}, carryOver: {}, preLeaves: {} };
+const SETTINGS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], theme: '', compactLayout: true, graphStyle: 'tracks', salaries: {}, carryOver: {}, preLeaves: {} };
+
+// A fixed sample lets people compare the same intervals in every preview.
+const graphGroup = document.getElementById('graphGroup');
+const graphChoices = document.getElementById('graphChoices');
+const graphGuide = document.getElementById('graphGuide');
+const quickPicks = ['tracks', 'stack', 'curve', 'heat'].map(DTRGraphs.get);
+const groups = ['Quick picks', ...new Set(DTRGraphs.styles.map(s => s.group))];
+const sample = DTRGraphs.layout({
+  bottom: 42, full: 40, offline: [{ left: 66, right: 74 }],
+  columns: [
+    [0, 40], [14, 26], [29, 11], [40, 0], [23, 0], [12, 5], [7, 3], [22, 5],
+    [0, 0], [18, 20], [28, 9], [40, 0], [32, 8], [15, 25], [0, 8], [17, 0], [31, 4],
+  ].map(([good, neutral], i) => ({ x: 6 + i * 8, width: 8, good, neutral, bad: 40 - good - neutral })),
+});
+let selectedGraph = DTRGraphs.get(SETTINGS.graphStyle);
+document.getElementById('graphCount').textContent = DTRGraphs.styles.length + ' styles';
+groups.forEach(name => graphGroup.add(new Option(name, name)));
+
+function showGroup(group) {
+  graphGroup.value = group;
+  const styles = group === groups[0] ? quickPicks : DTRGraphs.styles.filter(s => s.group === group);
+  graphChoices.innerHTML = styles.map(s =>
+    `<label class="graph-choice" title="${s.guide}">
+      <input type="radio" name="graphStyle" value="${s.id}" ${s === selectedGraph ? 'checked' : ''}>
+      <svg class="dtr-graph" data-style="${s.id}" viewBox="0 0 140 44" aria-hidden="true">${DTRGraphs.render(s.id, sample)}</svg>
+      ${s.name}</label>`).join('');
+}
+function showGraph(id) {
+  selectedGraph = DTRGraphs.get(id);
+  if (!graphChoices.querySelector(`[value="${selectedGraph.id}"]`)) {
+    showGroup(quickPicks.includes(selectedGraph) ? groups[0] : selectedGraph.group);
+  }
+  graphChoices.querySelector(`[value="${selectedGraph.id}"]`).checked = true;
+  graphGuide.innerHTML = `Using <strong>${selectedGraph.name}</strong> · ${selectedGraph.guide}`;
+}
+graphGroup.addEventListener('change', () => showGroup(graphGroup.value));
+function stepGroup(step) {
+  showGroup(groups[(graphGroup.selectedIndex + step + groups.length) % groups.length]);
+}
+document.getElementById('graphPrev').addEventListener('click', () => stepGroup(-1));
+document.getElementById('graphNext').addEventListener('click', () => stepGroup(1));
+graphChoices.addEventListener('change', async e => {
+  const graphStyle = e.target.value;
+  try {
+    await chrome.storage.sync.set({ graphStyle });
+    showGraph(graphStyle);
+  } catch {
+    showGraph(selectedGraph.id);
+    graphGuide.textContent = 'Could not save the graph style. Try again.';
+  }
+});
 
 // Days off older than this (YYYY-MM-DD, one year back) are offered for removal
 const PRUNE_BEFORE = (() => {
@@ -46,9 +98,11 @@ const PRUNE_BEFORE = (() => {
 })();
 
 chrome.storage.sync.get(SETTINGS, (data) => {
+  showGraph(data.graphStyle);
   input.value = data.dailyTarget;
   eodInput.value = data.endOfDay;
   sodInput.value = data.startOfDay;
+  document.getElementById('customTargets').open = Object.keys(data.dayTargets).length > 0;
   for (const d of DAY_ORDER) {
     const label = document.createElement('label');
     const box = document.createElement('input');
@@ -64,7 +118,9 @@ chrome.storage.sync.get(SETTINGS, (data) => {
     override.value = data.dayTargets[d] || '';
     override.title = `${DAY_NAMES[d]} target`;
     override.setAttribute('aria-label', `${DAY_NAMES[d]} target`);
-    overridesBox.appendChild(override);
+    const day = document.createElement('label');
+    day.append(DAY_NAMES[d], override);
+    overridesBox.appendChild(day);
   }
   days.holidays = data.holidays;
   days.halfDays = data.halfDays;
@@ -80,6 +136,10 @@ function pickTheme({ theme, monthTheme, darkMode }) {
 // The popup itself stays in a built-in theme, so a broken custom theme can always be repaired here
 function showTheme(theme) {
   document.documentElement.dataset.dtrTheme = theme === 'custom' ? custom?.base || 'daylight' : theme;
+  graphChoices.removeAttribute('style');
+  if (theme === 'custom') {
+    for (const [name, value] of Object.entries(custom?.vars || {})) graphChoices.style.setProperty(name, value);
+  }
   document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
 }
 let custom = null;
@@ -158,10 +218,11 @@ document.getElementById('customSave').addEventListener('click', async () => {
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && changes.graphStyle) showGraph(changes.graphStyle.newValue);
   if (area === 'sync' && changes.theme) showTheme(pickTheme({ theme: changes.theme.newValue }));
 });
 document.querySelector('.themes').addEventListener('change', (e) => {
-  if (e.target.value === 'custom') selectTab(document.getElementById('tab-custom'));
+  if (e.target.value === 'custom') document.getElementById('customEditor').open = true;
   if (e.target.value !== 'custom' || custom) return chrome.storage.sync.set({ theme: e.target.value });
   customMessage('Paste your CSS or insert the example, then save');
   chrome.storage.sync.get({ theme: '', monthTheme: '', darkMode: false }, (data) => showTheme(pickTheme(data)));
@@ -173,7 +234,7 @@ compactBox.addEventListener('change', () => chrome.storage.sync.set({ compactLay
 
 async function checkDeskTimePage() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id == null || (tab.url && !/^https:\/\/(?:[^/]+\.)?desktime\.com\/app\//.test(tab.url))) return;
+  if (tab?.id == null || !/^https:\/\/(?:[^/]+\.)?desktime\.com\/app\//.test(tab.url)) return;
   const status = document.getElementById('pageStatus');
   try {
     const page = await chrome.tabs.sendMessage(tab.id, 'desktime-page-status');
@@ -262,7 +323,11 @@ document.getElementById('save').addEventListener('click', () => {
     const v = override.value.trim();
     if (!v) continue;
     const t = v.match(/^(\d{1,2}):([0-5]\d)$/);
-    if (!t) return fail(`${DAY_NAMES[override.dataset.day]} target: use H:MM, e.g. 6:00`);
+    if (!t) {
+      document.getElementById('customTargets').open = true;
+      override.focus();
+      return fail(`${DAY_NAMES[override.dataset.day]} target: use H:MM, e.g. 6:00`);
+    }
     dayTargets[override.dataset.day] = `${+t[1]}:${t[2]}`;
   }
   const startOfDay = s ? `${+s[1]}:${s[2]}` : '';
@@ -290,6 +355,7 @@ function sanitize(raw) {
     holidays: dates,
     halfDays: dates,
     theme: v => THEMES.includes(v),
+    graphStyle: v => DTRGraphs.styles.some(s => s.id === v),
     compactLayout: v => typeof v === 'boolean',
     salaries: v => map(v, n => typeof n === 'number' && n >= 0),
     preLeaves: v => map(v, n => typeof n === 'number' && n >= 0),

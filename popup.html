@@ -25,8 +25,10 @@
     }
     [hidden] { display: none !important; }
 
-    .top { padding: 16px 16px 12px; color: var(--t-side-text); background: var(--t-side); }
-    h1 { margin: 0 0 12px; color: var(--t-side-strong); font: 500 var(--text-xl)/1.2 var(--t-display); }
+    .top { padding: 16px; color: var(--t-side-strong); background: var(--t-side); }
+    h1 { margin: 0; font: 500 var(--text-xl)/1.2 var(--t-display); }
+    details { margin-top: 12px; }
+    summary { padding: 8px 0; cursor: pointer; color: var(--t-text-2); font-size: var(--text-md); }
 
     /* Each swatch carries its own theme, so it is a true preview */
     .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
@@ -38,12 +40,12 @@
     }
     .preview b { color: var(--t-text); font: var(--t-figure-weight) 18px/1 var(--t-figure-face, var(--t-display)); letter-spacing: var(--t-figure-track); font-variant-numeric: tabular-nums; }
     .preview i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--t-accent) 72%, var(--t-line) 72%); }
-    .theme:hover { color: var(--t-side-strong); }
-    .theme:has(input:checked) { color: var(--t-side-strong); font-weight: 500; }
+    .theme:hover, .theme:has(input:checked) { color: var(--t-accent); font-weight: 500; }
     .theme:has(input:checked) .preview { box-shadow: 0 0 0 2px var(--ring-gap), 0 0 0 4px var(--ring); }
-    .themes { --ring-gap: var(--t-side); --ring: var(--t-side-strong); }
+    .themes { --ring-gap: var(--t-bg); --ring: var(--t-accent); margin: 8px 0 16px; }
+    .preview { border: 1px solid var(--t-edge); }
 
-    .ptabs { display: flex; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--t-line); }
+    .ptabs { display: flex; justify-content: space-between; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--t-line); }
     .ptab {
       min-height: 40px; padding: 0; font: 500 var(--text-md)/1.2 var(--t-font); color: var(--t-muted);
       background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer;
@@ -53,6 +55,26 @@
     .ptab[aria-selected="true"] { color: var(--t-text); border-bottom-color: var(--t-accent); }
 
     .panel { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+    .graph-title { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; font: 600 16px/20px var(--t-font); }
+    #graphCount { font: 400 12px/16px var(--t-font); color: var(--t-muted); }
+    .graph-nav { display: grid; grid-template-columns: 36px 1fr 36px; gap: 8px; margin-bottom: 12px; }
+    .graph-nav .btn { padding: 0; display: grid; place-items: center; }
+    .graph-nav svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.75; fill: none; }
+    .graph-nav .in { text-align: center; font-family: var(--t-font); }
+    #graphChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .graph-choice {
+      position: relative; display: grid; gap: 4px; padding: 8px; cursor: pointer;
+      color: var(--t-text-2); background: var(--t-card); border: 1px solid var(--t-line);
+      border-radius: var(--t-radius-sm); font: 500 12px/16px var(--t-font);
+      transition: box-shadow var(--short) var(--t-ease), border-color var(--short) var(--t-ease);
+    }
+    .graph-choice input { position: absolute; margin: 0; right: 8px; bottom: 8px; width: 16px; height: 16px; cursor: pointer; }
+    .graph-choice:hover { border-color: var(--t-edge); }
+    .graph-choice:has(:checked) { border-color: var(--t-accent); box-shadow: inset 0 0 0 1px var(--t-accent); color: var(--t-text); }
+    .graph-choice:has(:focus-visible) { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+    .graph-choice svg { width: 100%; height: 48px; stroke-linejoin: round; }
+    #graphGuide { min-height: 2.8em; }
+    #graphGuide strong { font-weight: 600; color: var(--t-text); }
     .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
     .field { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: var(--text-sm); font-weight: 500; color: var(--t-text-2); }
 
@@ -68,6 +90,7 @@
     .group { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 500; color: var(--t-text-2); }
     #workdays, #overrides { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
     #overrides { margin-top: 4px; }
+    #overrides label { display: grid; gap: 4px; min-width: 0; font-size: var(--text-sm); text-align: center; }
     #overrides input { height: 32px; padding: 0; text-align: center; font-size: var(--text-sm); }
     #workdays label {
       position: relative; display: grid; place-items: center; min-height: 32px; color: var(--t-muted);
@@ -108,7 +131,7 @@
 
     .backup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     #pageStatus { margin: 0; padding: 12px 16px; color: var(--t-note); background: var(--t-note-soft); }
-    .foot { padding: 12px 16px; border-top: 1px solid var(--t-line); }
+    .foot { padding: 16px 0 0; border-top: 1px solid var(--t-line); }
     .switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-md); color: var(--t-text-2); cursor: pointer; }
     .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
     .track { position: relative; flex: none; width: 32px; height: 20px; border-radius: 10px; background: var(--t-edge); transition: background-color var(--short) var(--t-ease); }
@@ -117,26 +140,25 @@
     .switch input:checked + .track::after { transform: translateX(12px); }
 
     :focus-visible, #workdays label:has(input:focus-visible), .switch:has(input:focus-visible) { outline: 2px solid var(--t-accent); outline-offset: 2px; border-radius: 4px; }
-    .theme:has(input:focus-visible) { outline: 2px solid var(--t-side-strong); outline-offset: 4px; border-radius: 4px; }
+    .theme:has(input:focus-visible) { outline: 2px solid var(--t-accent); outline-offset: 4px; border-radius: 4px; }
     .in:focus-visible, #overrides input:focus-visible { outline-offset: -1px; border-radius: var(--t-radius-sm); }
-    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    @keyframes enter-panel { from { opacity: 0; transform: translateY(4px); } }
+    @keyframes preview-graph { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+    [role="tabpanel"], .graph-choice { animation: enter-panel var(--short) var(--t-ease); }
+    .graph-choice input:checked + svg { animation: preview-graph 320ms var(--t-ease); }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
   <header class="top">
     <h1>DeskTime Remaining</h1>
-    <fieldset class="themes" aria-label="Theme">
-      <label class="theme"><input type="radio" name="theme" value="daylight"><span class="preview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Daylight</label>
-      <label class="theme"><input type="radio" name="theme" value="timecard"><span class="preview" data-dtr-theme="timecard" aria-hidden="true"><b>6:12</b><i></i></span>Timecard</label>
-      <label class="theme"><input type="radio" name="theme" value="night"><span class="preview" data-dtr-theme="night" aria-hidden="true"><b>6:12</b><i></i></span>Night shift</label>
-      <label class="theme"><input type="radio" name="theme" value="custom"><span class="preview" id="customPreview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Custom</label>
-    </fieldset>
   </header>
 
   <div class="ptabs" role="tablist" aria-label="Sections">
       <button type="button" class="ptab" role="tab" id="tab-schedule" aria-controls="panel-schedule" aria-selected="true">Schedule</button>
       <button type="button" class="ptab" role="tab" id="tab-days" aria-controls="panel-days" aria-selected="false" tabindex="-1">Days off</button>
-      <button type="button" class="ptab" role="tab" id="tab-custom" aria-controls="panel-custom" aria-selected="false" tabindex="-1">Custom theme</button>
+      <button type="button" class="ptab" role="tab" id="tab-graphs" aria-controls="panel-graphs" aria-selected="false" tabindex="-1">Graphs</button>
+      <button type="button" class="ptab" role="tab" id="tab-custom" aria-controls="panel-custom" aria-selected="false" tabindex="-1">Theme</button>
       <button type="button" class="ptab" role="tab" id="tab-backup" aria-controls="panel-backup" aria-selected="false" tabindex="-1">Backup</button>
     </div>
 
@@ -147,10 +169,13 @@
         <label class="field"><span>Day starts</span><input id="sod" class="in" placeholder="Optional" autocomplete="off"></label>
         <label class="field"><span>Day ends</span><input id="eod" class="in" placeholder="18:30" autocomplete="off"></label>
       </div>
-      <p class="group">Working days and their targets</p>
+      <p class="group">Working days</p>
       <div id="workdays" role="group" aria-label="Working days"></div>
-      <div id="overrides" role="group" aria-label="Target for each day"></div>
-      <p class="hint">Times are 24-hour. A blank day uses the daily target.</p>
+      <details id="customTargets">
+        <summary>Set different targets by day</summary>
+        <div id="overrides" role="group" aria-label="Target for each day"></div>
+        <p class="hint">Leave a day blank to use the daily target.</p>
+      </details>
       <div class="actions">
         <div id="status" role="status"></div>
         <button id="save" type="button" class="btn primary">Save</button>
@@ -171,8 +196,34 @@
       <p class="hint">You can also right-click a day in the dashboard calendar, or use its Mark day button</p>
     </section>
 
+    <section id="panel-graphs" role="tabpanel" aria-labelledby="tab-graphs" hidden>
+      <h2 class="graph-title">Productivity graph <span id="graphCount"></span></h2>
+      <div class="graph-nav">
+        <button type="button" class="btn" id="graphPrev" aria-label="Previous graph group">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <select id="graphGroup" class="in" aria-label="Graph group"></select>
+        <button type="button" class="btn" id="graphNext" aria-label="Next graph group">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div id="graphChoices" role="radiogroup" aria-label="Productivity graph style"></div>
+      <p id="graphGuide" class="hint" role="status"></p>
+    </section>
+
     <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom" hidden>
-      <label class="field"><span>Layout and charts from</span><select id="customBase" class="in">
+      <fieldset class="themes" aria-label="Theme">
+        <label class="theme"><input type="radio" name="theme" value="daylight"><span class="preview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Daylight</label>
+        <label class="theme"><input type="radio" name="theme" value="timecard"><span class="preview" data-dtr-theme="timecard" aria-hidden="true"><b>6:12</b><i></i></span>Timecard</label>
+        <label class="theme"><input type="radio" name="theme" value="night"><span class="preview" data-dtr-theme="night" aria-hidden="true"><b>6:12</b><i></i></span>Night shift</label>
+        <label class="theme"><input type="radio" name="theme" value="custom"><span class="preview" id="customPreview" data-dtr-theme="daylight" aria-hidden="true"><b>6:12</b><i></i></span>Custom</label>
+      </fieldset>
+      <footer class="foot">
+        <label class="switch">Hide original DeskTime cards<input id="compact" type="checkbox" role="switch"><span class="track"></span></label>
+      </footer>
+      <details id="customEditor">
+      <summary>Edit custom theme</summary>
+      <label class="field"><span>Base theme</span><select id="customBase" class="in">
         <option value="daylight">Daylight</option>
         <option value="timecard">Timecard</option>
         <option value="night">Night shift</option>
@@ -184,6 +235,7 @@
         <button id="customSave" type="button" class="btn primary">Save and use</button>
       </div>
       <div id="customStatus" class="hint" role="status"></div>
+      </details>
     </section>
 
     <section id="panel-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
@@ -198,10 +250,8 @@
   </main>
 
   <p id="pageStatus" class="hint" role="status" hidden></p>
-  <footer class="foot">
-    <label class="switch">Hide original DeskTime cards<input id="compact" type="checkbox" role="switch"><span class="track"></span></label>
-  </footer>
 
+  <script src="graphs.js"></script>
   <script src="custom.js"></script>
   <script src="popup.js"></script>
 </body>

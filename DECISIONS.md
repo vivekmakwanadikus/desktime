@@ -2,6 +2,12 @@
 
 Add new entries at the top. Do not rewrite old ones.
 
+## 2026-12-17 — Daily overview and selectable productivity graphs
+
+- The default dashboard shows the selected day and the native timeline. Week and month, calendar, and leave and pay open separately. This keeps the daily check short and avoids fetching historical leave records at startup. Showing every section by default made unrelated figures compete for attention.
+- The popup offers four quick picks and six graph groups. Subway tracks remains the default. Preview and board share the same renderer and the choice syncs independently of theme. A flat list of 36 options made comparisons harder.
+- DeskTime keeps the original interaction targets. Draw the graph underneath, break at offline intervals and label inferred time separately. Replacing the chart would lose native controls. Summary charts keep a timeline underneath their grouped views.
+
 ## 2026-12-16: Draw productivity curves behind transparent native bars
 
 - Choice: draw each share in the board slot with bounded cubic segments and dots for isolated samples. Break at offline gaps. Infer the remaining online share only when the chart has no explicit unproductive series.

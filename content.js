@@ -6,7 +6,7 @@
   const DATE = `${DAY}, ([A-Za-z]+) (\\d{1,2}), (\\d{4})`;
   const RANGE_RE = new RegExp(`${DATE}(?:\\s*-\\s*${DATE})?`);
 
-  const DEFAULTS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], compactLayout: true, salaries: {}, carryOver: {}, preLeaves: {} };
+  const DEFAULTS = { dailyTarget: '8:30', endOfDay: '18:30', startOfDay: '', workDays: [1, 2, 3, 4, 5], dayTargets: {}, holidays: [], halfDays: [], compactLayout: true, graphStyle: 'tracks', salaries: {}, carryOver: {}, preLeaves: {} };
   // Company rule: one day's pay = monthly salary × 12 / 250
   const PAID_DAYS_PER_YEAR = 250;
   // Weekly early-leave reserve; month surplus beyond it becomes late-arrival allowance
@@ -26,8 +26,10 @@
   let carryOver = {};
   // Leaves per person taken before DeskTime tracking began (DeskTime has no record of them)
   let preLeaves = {};
+  let graph = DTRGraphs.get(DEFAULTS.graphStyle);
 
   function applySettings(data) {
+    if ('graphStyle' in data) graph = DTRGraphs.get(data.graphStyle);
     if ('dailyTarget' in data) targetMin = parseTarget(data.dailyTarget);
     if ('endOfDay' in data) endOfDayMin = parseTarget(data.endOfDay);
     if ('startOfDay' in data) startOfDayMin = data.startOfDay ? parseTarget(data.startOfDay) : null;
@@ -49,13 +51,13 @@
     const root = document.documentElement;
     if (root.classList.contains('dtr-compact') === on) return;
     root.classList.toggle('dtr-compact', on);
-    setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+    requestResize();
   }
   // dark.js sets dtr-compact at document_start from its cache (layout rules live there too), so the first paint is right
 
   chrome.storage.sync.get(DEFAULTS, (data) => {
     applySettings(data);
-    scheduleUpdate();
+    runUpdate();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.customTheme) scheduleUpdate();
@@ -65,6 +67,7 @@
     if (changes.theme) scheduleUpdate();
     if (Object.keys(data).length) {
       applySettings(data);
+      if (changes.graphStyle && !document.hidden) placeBar();
       scheduleUpdate();
     }
   });
@@ -342,7 +345,7 @@
         let month = data[cacheKey];
         if (!month) {
           const base = person === 'me' ? '/app/my' : `/app/employee/${person}`;
-          const res = await fetch(`${base}/${ym}-01/month`, { credentials: 'include' });
+          const res = await fetch(`${base}/${ym}-01/month`, { credentials: 'include', priority: 'low' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           month = readMonth(new DOMParser().parseFromString(await res.text(), 'text/html'), ym);
           // Login or no-access pages also answer 200: no calendar cells means no data, never cache it
@@ -453,6 +456,8 @@
   }
 
   // One calendar day joined from DeskTime's cell and the saved schedule. live = minutes known better than the cell
+  const dayLabel = new Intl.DateTimeFormat([], { weekday: 'long', day: 'numeric', month: 'long' });
+  const weekday = new Intl.DateTimeFormat([], { weekday: 'short' });
   function dayEntry(date, month, holidays, live) {
     const key = toKey(date);
     const info = month?.info[key] || {};
@@ -471,8 +476,7 @@
     return {
       key, date, day: date.getDate(), min, in: info.in, out: info.out, weight, target, status, label, mark,
       today: key === todayKey, future: key > todayKey,
-      name: date.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }),
-      short: date.toLocaleDateString([], { weekday: 'short' }),
+      name: dayLabel.format(date), short: weekday.format(date),
       href: pageLink(date, 'day'),
     };
   }
@@ -554,14 +558,15 @@
     const remaining = target - min;
     const free = !target && !min;
     return {
-      key: entry.key, name: entry.name, mark: entry.mark, free,
+      mark: entry.mark, free, target,
+      finish: live && remaining > 0 ? clockAfter(remaining) : '',
       label: free ? (today ? 'Today' : entry.short) : remaining > 0 ? (today ? 'Left today' : future ? 'Planned' : 'Short of target') : remaining === 0 ? 'Target met' : target ? 'Over target' : 'Worked on a day off',
       value: free ? entry.label || 'Day off' : remaining >= 0 ? fmt(remaining) : `+${fmt(-remaining)}`,
       over: !free && remaining <= 0,
       share: target ? min / target : 1,
       summary: free ? 'No target' : target ? `${fmt(min)} of ${fmt(target)} productive` : `${fmt(min)} productive`,
       away: !min && entry.status === 'leave' ? entry.label : '',
-      work: atWork ? `${fmt(atWork)} at work, ${fmt(Math.max(0, atWork - min))} of it not productive` : '',
+      work: atWork ? `${entry.name} · ${fmt(atWork)} at work, ${fmt(atWork - min)} outside productive time` : '',
     };
   }
 
@@ -587,7 +592,7 @@
     const facts = [];
     if (day) {
       const rest = day.target - day.min;
-      facts.push({ label: 'Today’s target reached', value: rest > 0 ? clockAfter(rest) || 'Not today' : day.target ? 'Done' : 'No target', note: rest > 0 ? 'Without breaks' : '', tone: rest > 0 ? '' : 'pos' });
+      facts.push({ label: 'Today’s target', value: rest > 0 ? clockAfter(rest) || 'Not today' : day.target ? 'Done' : 'No target', note: rest > 0 ? 'Without breaks' : '', tone: rest > 0 ? '' : 'pos' });
     }
     const atEnd = Math.round(month.total - month.required + month.ahead);
     facts.push({
@@ -637,15 +642,40 @@
       } else anchor = days.findLast(d => d.min)?.date || range.start;
     }
 
-    const mRange = monthRange(anchor);
-    const wRange = weekRange(anchor);
     const ym = monthKey(anchor);
-    const month = daysOf(mRange);
-    const week = daysOf(wRange);
+    const source = monthOf(ym);
     const dayRange = { start: anchor, end: anchor };
-    const dayKnown = view === 'day' || month.days;
-    const entry = dayKnown ? dayEntry(anchor, monthOf(ym) || null, holidaysIn(dayRange, [monthOf(ym)]), live) : null;
+    const entry = view === 'day' || source ? dayEntry(anchor, source, holidaysIn(dayRange, [source]), live) : null;
+    const native = document.querySelector('.date-and-period-select-nav .title')?.textContent.trim() || '';
+    const day = entry ? buildDay(entry, view) : { state: source === undefined ? 'loading' : 'failed' };
+    const bar = !!barCard()?.querySelector('.nv-bar');
+    const model = {
+      header: {
+        title: dayLabel.format(anchor), date: toKey(anchor), isNow: sameDay(anchor, today),
+        person: personKey() !== 'me' && !/\d{4}/.test(native) ? native : '',
+        prev: pageLink(addDays(anchor, -1), 'day'), next: pageLink(addDays(anchor, 1), 'day'), now: pageLink(now, 'day'),
+      },
+      day,
+      month: { bar },
+      detail: { view, day: pageLink(anchor, 'day'), week: pageLink(anchor, 'week'), month: pageLink(anchor, 'month') },
+    };
 
+    // Leave can require a year of historical calendars. The day summary only
+    // needs the selected month to account for holidays and absences.
+    const mRange = monthRange(anchor);
+    if (openPanel === 'money') {
+      Object.assign(model, source ? buildLeave(mRange, source) :
+        { leave: { state: source === undefined ? 'loading' : 'failed' }, pay: { salary: +salaries[personKey()] || 0 } });
+    }
+    if (bar && openPanel !== 'time' && openPanel !== 'dates') return model;
+
+    const month = daysOf(mRange);
+    const title = anchor.toLocaleDateString([], { month: 'long', year: 'numeric' });
+    const offset = (mRange.start.getDay() + 6) % 7;
+    if (openPanel === 'dates') {
+      model.calendar = month.days ? { title, days: month.days, offset, selected: toKey(anchor) } : { state: month.state };
+      if (bar) return model;
+    }
     const period = (data, r, isOpen) => {
       if (!data.days) return { state: data.state };
       const total = isOpen ? productive : sumOf(data.days, 'min');
@@ -654,37 +684,28 @@
         : { tone: m.gap >= 0 ? 'pos' : 'neg', text: m.gap ? `${fmt(Math.abs(m.gap))} ${m.past ? (m.gap > 0 ? 'over target' : 'short of target') : m.gap > 0 ? 'ahead of pace' : 'behind pace'}` : m.past ? 'Target met' : 'On pace' } };
     };
     const monthModel = {
-      ...period(month, mRange, view === 'month'), title: anchor.toLocaleDateString([], { month: 'long', year: 'numeric' }),
+      ...period(month, mRange, view === 'month'), title, offset,
       prev: pageLink(new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1), 'month'),
       next: pageLink(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1), 'month'),
     };
-    const short = d => d.toLocaleDateString([], { day: 'numeric', month: 'short' });
-    const weekModel = {
-      ...period(week, wRange, view === 'week'), title: today >= wRange.start && today <= wRange.end ? 'This week' : 'Week',
-      dates: `${short(wRange.start)} – ${short(wRange.end)}`,
-      prev: pageLink(addDays(wRange.start, -7), 'week'), next: pageLink(addDays(wRange.start, 7), 'week'),
-    };
-    if (month.days) {
-      monthModel.points = pacePoints(month.days, monthModel.total);
-      monthModel.offset = (mRange.start.getDay() + 6) % 7;
+    if (!bar) {
+      if (month.days) monthModel.points = pacePoints(month.days, monthModel.total);
+      model.month = monthModel;
     }
-
-    const native = document.querySelector('.date-and-period-select-nav .title')?.textContent.trim() || '';
-    const { leave, pay } = month.days ? buildLeave(mRange, monthOf(ym)) : { leave: { state: month.state }, pay: { salary: +salaries[personKey()] || 0 } };
-    return {
-      header: {
-        title: anchor.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), date: toKey(anchor), isNow: sameDay(anchor, today),
-        person: personKey() !== 'me' && !/\d{4}/.test(native) ? native : '',
-        prev: pageLink(addDays(anchor, -1), 'day'), next: pageLink(addDays(anchor, 1), 'day'), now: pageLink(now, 'day'),
-      },
-      day: entry ? { ...buildDay(entry, view), rest: [buildRest('week', weekModel), { ...buildRest('month', monthModel), prev: monthModel.prev, next: monthModel.next }] } : { state: month.state },
-      facts: month.days ? buildFacts(month.days.find(d => d.today), monthModel) : { state: month.state },
-      month: { ...monthModel, bar: !!barCard()?.querySelector('.nv-bar') },
-      week: weekModel,
-      leave, pay,
-      calendar: month.days ? { days: month.days, offset: monthModel.offset, selected: toKey(anchor) } : { state: month.state },
-      detail: { view, day: pageLink(anchor, 'day'), week: pageLink(anchor, 'week'), month: pageLink(anchor, 'month') },
-    };
+    if (openPanel === 'time') {
+      const wRange = weekRange(anchor);
+      const short = d => d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+      model.week = {
+        ...period(daysOf(wRange), wRange, view === 'week'), title: today >= wRange.start && today <= wRange.end ? 'This week' : 'Week',
+        dates: `${short(wRange.start)} – ${short(wRange.end)}`,
+        prev: pageLink(addDays(wRange.start, -7), 'week'), next: pageLink(addDays(wRange.start, 7), 'week'),
+      };
+      model.periods = { work: day.work, rest: [buildRest('week', model.week), {
+        ...buildRest('month', monthModel), prev: monthModel.prev, next: monthModel.next,
+      }] };
+      model.facts = month.days ? buildFacts(entry.today ? null : month.days.find(d => d.today), monthModel) : { state: month.state };
+    }
+    return model;
   }
 
   function buildLeave(range, month) {
@@ -715,15 +736,15 @@
   const HIDDEN_CARDS = new Set(['Arrival time', 'Left time', 'Productive time', 'Desktime time', 'Time at work', 'Projects time',
     'Productivity', 'Effectiveness']);
 
-  // dark.js hides the cards (dtr-ready missing) until the layout is final: charts get one resize, then show
-  let revealed = false;
-  function reveal() {
-    if (revealed) return;
-    revealed = true;
-    setTimeout(() => {
+  // Coalesce layout changes. DeskTime sizes its charts on the resize event.
+  let resizing = false;
+  function requestResize() {
+    if (resizing) return;
+    resizing = true;
+    requestAnimationFrame(() => {
+      resizing = false;
       window.dispatchEvent(new Event('resize'));
-      setTimeout(() => document.documentElement.classList.add('dtr-ready'), 150);
-    }, 100);
+    });
   }
 
   // Tag covered cards and return the grid they sit in
@@ -743,7 +764,21 @@
     return grid;
   }
 
-  const REGIONS = ['header', 'day', 'facts', 'month', 'week', 'leave', 'pay', 'calendar', 'detail'];
+  const PANELS = [
+    { id: 'time', title: 'Week and month', regions: ['periods', 'week', 'facts'] },
+    { id: 'dates', title: 'Calendar', regions: ['calendar'] },
+    { id: 'money', title: 'Leave and pay', regions: ['leave', 'pay'] },
+  ];
+  let openPanel = null;
+  const region = name => `<div data-r="${name}"></div>`;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = new WeakMap();
+  function animate(el, frames, duration) {
+    motion.get(el)?.cancel();
+    if (reducedMotion.matches || document.hidden) return;
+    motion.set(el, el.animate(frames, { duration, easing: 'cubic-bezier(.22, 1, .36, 1)' }));
+  }
+
   let board = null;
   function mountBoard(grid) {
     if (board?.isConnected && board.nextElementSibling === grid) return;
@@ -752,7 +787,38 @@
       board.className = 'dtr';
       board.setAttribute('data-dtr-board', '');
       board.setAttribute('aria-label', 'Time summary');
-      board.innerHTML = `<div class="dtr-layout">${REGIONS.map(r => `<div data-r="${r}"></div>`).join('')}</div>`;
+      board.innerHTML = `<div class="dtr-layout">
+        ${region('header')}${region('day')}${region('month')}
+        <div class="dtr-extras"><div class="dtr-sections">${PANELS.map(({ id, title }) =>
+          `<button type="button" aria-expanded="false" aria-controls="dtr-${id}">${title}
+            <svg class="dtr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`).join('')}</div>
+        <div class="dtr-panels">${PANELS.map(({ id, title, regions }) =>
+          `<section class="dtr-panel" id="dtr-${id}" aria-label="${title}" hidden>${regions.map(region).join('')}</section>`).join('')}</div></div>
+        ${region('detail')}
+      </div>`;
+      const buttons = board.querySelectorAll('.dtr-sections button');
+      const panels = board.querySelector('.dtr-panels');
+      buttons.forEach((button, index) => button.addEventListener('click', () => {
+        const expand = button.getAttribute('aria-expanded') === 'false';
+        const from = panels.getBoundingClientRect().height;
+        motion.get(panels)?.cancel();
+        for (const control of buttons) {
+          const open = expand && control === button;
+          control.setAttribute('aria-expanded', String(open));
+          const panel = board.querySelector('#' + control.getAttribute('aria-controls'));
+          panel.hidden = !open;
+          if (open) animate(panel, { opacity: [0, 1], transform: ['translateY(-4px)', 'none'] }, 220);
+        }
+        openPanel = expand ? PANELS[index].id : null;
+        if (expand) runUpdate();
+        const to = panels.getBoundingClientRect().height;
+        if (from !== to) {
+          animate(panels, { height: [from + 'px', to + 'px'], overflow: ['clip', 'clip'] }, 240);
+          // The first frame can have the same height as the last observed
+          // frame. Restore alignment immediately, even on interrupted clicks.
+          placeBar(false);
+        }
+      }));
     }
     grid.before(board);
   }
@@ -767,7 +833,12 @@
     const focusables = () => [...el.querySelectorAll('a, button, input')];
     const index = active ? focusables().indexOf(active) : -1;
     const open = !!el.querySelector('details[open]');
+    const before = name === 'day' && el.querySelector('.dtr-progress i')?.style.width;
     el.innerHTML = html;
+    if (name === 'day') {
+      const bar = el.querySelector('.dtr-progress i');
+      if (bar && bar.style.width !== before) animate(bar, { width: [before || '0%', bar.style.width] }, 420);
+    }
     if (open) el.querySelector('details')?.setAttribute('open', '');
     rendered.set(name, html);
     if (index >= 0) focusables()[index]?.focus({ preventScroll: true });
@@ -775,9 +846,8 @@
 
   function render(model) {
     // A custom theme keeps the structure and drawings of the theme it starts from
-    const { dtrTheme: theme, dtrCustom } = document.documentElement.dataset;
-    model.header.custom = dtrCustom; // undefined: none saved, 'saved', or 'on'
-    for (const name of REGIONS) renderRegion(name, DTRBoard[name](model[name], theme));
+    const theme = document.documentElement.dataset.dtrTheme;
+    for (const [name, data] of Object.entries(model)) renderRegion(name, DTRBoard[name](data, theme));
   }
 
   // DeskTime's calendar is replaced only when ours was drawn from it
@@ -834,9 +904,11 @@
   // DeskTime's bar is laid over the slot in the board with CSS only. It is never moved in the document,
   // so its tooltips, its clicks and its controls for adding time keep working.
   let barWidth = 0;
-  let resizeTimer = null;
-  const barSizes = new ResizeObserver(() => placeBar());
-  function placeBar() {
+  // Expanding a panel moves the card's parent. Only remeasure hundreds of
+  // bars if the chart or its slot actually changed size.
+  const barSizes = new ResizeObserver(entries => placeBar(entries.some(({ target }) =>
+    target.matches('.dtr-slot, .dt-card--productivity-chart'))));
+  function placeBar(redraw = true) {
     const slot = board?.querySelector('[data-dtr-slot]');
     const card = barCard();
     if (!slot || !card || !document.documentElement.classList.contains('dtr-board')) {
@@ -844,7 +916,7 @@
       return;
     }
     // Observing an element twice does nothing, so this also picks up elements that were replaced
-    for (const el of [slot, card, document.body]) barSizes.observe(el);
+    for (const el of [board, slot, card, document.body]) barSizes.observe(el);
     card.setAttribute('data-dtr-placed', '');
     // The card must scroll with the page content around it, so its parent has to be the element it is positioned against
     if (getComputedStyle(card.parentElement).position === 'static') card.parentElement.setAttribute('data-dtr-anchor', '');
@@ -855,8 +927,7 @@
       barWidth = to.width;
       set('--dtr-w', to.width);
       // The chart draws itself again at the new width on a window resize
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+      requestResize();
     }
     const height = `${card.offsetHeight}px`;
     const region = slot.parentElement;
@@ -876,10 +947,19 @@
       chartChanges.observe(card, { subtree: true, attributes: true,
         attributeFilter: ['x', 'y', 'width', 'height', 'transform', 'fill', 'stop-color'] });
     }
-    drawTracks(slot, card);
+    if (redraw) drawGraph(slot, card);
   }
 
-  function drawTracks(slot, card) {
+  const drawnGraphs = new WeakMap();
+  function highlight(svg, kind) {
+    if (kind) svg.dataset.highlight = kind;
+    else delete svg.dataset.highlight;
+    for (const button of svg.parentElement.nextElementSibling.querySelectorAll('[data-dtr-series]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.dtrSeries === kind));
+    }
+  }
+
+  function drawGraph(slot, card) {
     const box = slot.getBoundingClientRect();
     const columns = new Map();
     let bottom = -Infinity;
@@ -894,87 +974,80 @@
       bottom = Math.max(bottom, r.bottom - box.top);
     }
 
-    const points = [...columns.values()].sort((a, b) => a.x - b.x);
-    const spans = selector => [...card.querySelectorAll(selector)].map(el => el.getBoundingClientRect()).filter(r => r.width);
-    const online = spans('.interval.online');
-    const offline = spans('.interval.offline');
-    const contains = (r, x) => x >= r.left && x < r.right;
-    const quarter = [...card.querySelectorAll('.nv-y .tick')].find(t => t.textContent.trim() === '25%');
-    const scale = quarter?.getScreenCTM()?.d;
-    const full = (quarter?.transform.baseVal[0]?.matrix.f * scale / 0.75) || Infinity;
-    const infer = Number.isFinite(full) && full > 0 && online.length && !points.some(p => p.bad);
-    const paths = { good: '', neutral: '', bad: '', offline: '' };
-    const first = points[0];
-    const last = points.at(-1);
-    const left = first ? first.x - first.width / 2 : 0;
-    const right = last ? last.x + last.width / 2 : 0;
-    const plotHeight = Number.isFinite(full) ? Math.min(full, bottom) : bottom;
-    const trackY = index => bottom - plotHeight * (0.875 - index * 0.25);
-    const segment = (start, end, y) => 'M' + start + ',' + y + 'H' + end;
-    let rails = '';
-    const visible = points.length > 0 && plotHeight > 0;
-    if (visible) {
-      Object.keys(paths).forEach((kind, index) => {
-        const y = trackY(index);
-        if (kind === 'offline') {
-          for (const span of offline) {
-            const start = Math.max(left, span.left - box.left);
-            const end = Math.min(right, span.right - box.left);
-            if (end > start) paths[kind] += segment(start, end, y);
-          }
-        } else {
-          let run;
-          for (const p of points) {
-            const x = p.x + box.left;
-            const interval = online.find(r => contains(r, x));
-            const amount = kind === 'bad' && infer && interval ? Math.max(0, full - p.good - p.neutral - 1) : p[kind];
-            if (!(amount > 0) || offline.some(r => contains(r, x))) {
-              if (run) paths[kind] += segment(run.start, run.end, y);
-              run = undefined;
-              continue;
-            }
-            const start = p.x - p.width / 2;
-            const end = p.x + p.width / 2;
-            if (run && interval === run.interval && start - run.end <= p.width / 2) {
-              run.end = end;
-            } else {
-              if (run) paths[kind] += segment(run.start, run.end, y);
-              run = { start, end, interval };
-            }
-          }
-          if (run) paths[kind] += segment(run.start, run.end, y);
-        }
-        if (paths[kind]) rails += segment(left, right, y);
-      });
+    const spans = selector => [...card.querySelectorAll(selector)]
+      .map(el => el.getBoundingClientRect()).filter(r => r.width)
+      .map(r => ({ left: r.left - box.left, right: r.right - box.left }));
+    // Use a labeled tick to measure the plot. Without one, stay inside the
+    // chart's SVG and leave unknown shares unfilled.
+    let full;
+    for (const tick of card.querySelectorAll('.nv-y .tick')) {
+      const match = tick.textContent.trim().match(/^(\d+)%$/);
+      if (!match || +match[1] >= 100) continue;
+      const pixels = tick.transform?.baseVal[0]?.matrix.f * tick.getScreenCTM?.()?.d;
+      if (pixels > 0) {
+        full = pixels / (1 - Number(match[1]) / 100);
+        break;
+      }
     }
-    const layer = slot.firstElementChild;
-    for (const path of layer.children) {
-      const d = path.dataset.kind ? paths[path.dataset.kind] : rails;
-      if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+    const chart = card.querySelector('.nv-bar')?.ownerSVGElement;
+    const top = chart ? Math.max(0, chart.getBoundingClientRect().top - box.top) : 0;
+    const data = DTRGraphs.layout({
+      columns: [...columns.values()].sort((a, b) => a.x - b.x), top, bottom, full,
+      online: spans('.interval.online'), offline: spans('.interval.offline'),
+    });
+    const svg = slot.firstElementChild;
+    const drawing = DTRGraphs.render(graph.id, data);
+    // The page observer also sees child changes caused by a resize. Never
+    // replace identical paths, or each update would schedule another pass.
+    if (drawnGraphs.get(svg) !== drawing) {
+      svg.innerHTML = drawing;
+      drawnGraphs.set(svg, drawing);
     }
-    slot.toggleAttribute('data-dtr-inferred', Boolean(infer));
-    card.toggleAttribute('data-dtr-tracks', Boolean(rails));
+    // Reveal only on a style change, never on DeskTime's timer or a resize.
+    if (drawing && svg.dataset.style && svg.dataset.style !== graph.id) {
+      const start = graph.id === 'split' || graph.id === 'mirror' || graph.id === 'wave'
+        ? 'inset(50% 0 50% 0)' : graph.group === 'Columns' ? 'inset(100% 0 0 0)' : 'inset(0 100% 0 0)';
+      animate(svg, { clipPath: [start, 'inset(0 0 0 0)'], opacity: [.4, 1] }, 360);
+    }
+    const active = svg.dataset.highlight;
+    if (active && (svg.dataset.style !== graph.id || !svg.querySelector(`[data-kind="${CSS.escape(active)}"]`))) highlight(svg);
+    svg.dataset.style = graph.id;
+    const label = graph.name + ' · ' + graph.guide +
+      (data?.inferred ? ' Other online is the online time left after productive and neutral time.' : '');
+    svg.setAttribute('aria-label', label);
+    const guide = slot.parentElement.querySelector('.dtr-graph-guide');
+    const explanation = guide.querySelector('p');
+    if (explanation.textContent !== label) explanation.textContent = label;
+    guide.hidden = !drawing;
+    slot.toggleAttribute('data-dtr-inferred', !!data?.inferred);
+    card.toggleAttribute('data-dtr-graph', !!drawing);
   }
 
   function update() {
-    tagChartBars();
     const root = document.documentElement;
     const grid = arrangeCards();
+    root.classList.add('dtr-ready');
+    if (!grid) {
+      root.classList.remove('dtr-board');
+      placeBar();
+      return;
+    }
     const productive = readCardMinutes('Productive time');
     const range = readRange();
-    if (productive === null || !range || !grid) {
+    if (productive === null || !range) {
       // Nothing reliable to draw: leave DeskTime's own page as it is
       root.classList.remove('dtr-board');
       placeBar();
       console.debug('[DeskTime Remaining]', { productive, range, grid: !!grid });
       return;
     }
+    tagChartBars();
     mountBoard(grid);
     render(buildModel(range, productive));
     coverCalendar(true);
+    if (!root.classList.contains('dtr-board')) requestResize();
     root.classList.add('dtr-board');
     placeBar();
-    reveal();
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -1051,6 +1124,12 @@
     openMenu(key, e.clientX, e.clientY);
   });
   document.addEventListener('click', e => {
+    const series = e.target.closest?.('[data-dtr-series]');
+    if (series && board?.contains(series)) {
+      const svg = board.querySelector('.dtr-layer');
+      const kind = series.dataset.dtrSeries;
+      highlight(svg, svg.dataset.highlight === kind ? null : kind);
+    }
     const mark = e.target.closest?.('[data-dtr-mark]');
     if (mark) {
       const box = mark.getBoundingClientRect();
@@ -1058,8 +1137,6 @@
       openMenu(mark.closest('[data-dtr-day]').dataset.dtrDay, box.left, box.bottom + 4);
       return;
     }
-    const pick = e.target.closest?.('[data-dtr-theme-pick]');
-    if (pick) chrome.storage.sync.set({ theme: pick.dataset.dtrThemePick });
     if (menu && !menu.contains(e.target)) closeMenu();
   });
   document.addEventListener('keydown', e => {
@@ -1129,13 +1206,15 @@
   window.addEventListener('scroll', () => closeMenu(), true);
 
   let timer = null;
-  const observer = new MutationObserver(() => scheduleUpdate());
+  const observer = new MutationObserver(records => {
+    if (records.some(record => !board?.contains(record.target))) scheduleUpdate();
+  });
   const observerOptions = { childList: true, subtree: true, characterData: true };
 
   // Keep one pending pass: a busy page must not postpone updates indefinitely.
   function scheduleUpdate() {
     if (document.hidden || timer !== null) return;
-    timer = setTimeout(runUpdate, 300);
+    timer = setTimeout(runUpdate, !board?.isConnected && readRangeFromUrl() ? 32 : 300);
   }
 
   function runUpdate() {
@@ -1161,5 +1240,7 @@
   });
   setInterval(scheduleUpdate, 30000);
   observer.observe(document.body, observerOptions);
-  runUpdate();
+  // Storage normally resolves before the first frame. Give slow storage a
+  // short fallback so it can never hold up the native page.
+  timer = setTimeout(runUpdate, 50);
 })();

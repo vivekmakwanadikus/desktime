@@ -81,8 +81,8 @@
     html.dtr-skin .text-green400 { color:var(--t-good) !important; }
     html.dtr-skin .text-red500 { color:var(--t-bad) !important; }
     html.dtr-skin .dt-card--productivity-chart .nv-bar { rx:2px; }
-    html.dtr-board .dt-card--productivity-chart[data-dtr-placed][data-dtr-tracks] .nv-bar { opacity:0 !important; }
-    html.dtr-board .dt-card--productivity-chart[data-dtr-placed][data-dtr-tracks] .nv-y.nv-axis { visibility:hidden !important; }
+    html.dtr-board .dt-card--productivity-chart[data-dtr-placed][data-dtr-graph] .nv-bar { opacity:0 !important; }
+    html.dtr-board .dt-card--productivity-chart[data-dtr-placed][data-dtr-graph] .nv-y.nv-axis { visibility:hidden !important; }
     /* content.js tags each bar by the meaning of its original DeskTime colour */
     html.dtr-skin .nv-bar[data-dtr-bar="good"] { fill:var(--t-good) !important; }
     html.dtr-skin .nv-bar[data-dtr-bar="bad"] { fill:var(--t-bad) !important; }
@@ -230,6 +230,9 @@
 
   let sheetCount = -1;
   function build() {
+    // At document_start the site's sheets are still arriving. Keep the
+    // cached colors until the complete set can be converted in one pass.
+    if (document.readyState === 'loading') return mount();
     if (document.styleSheets.length === sheetCount) return mount();
     sheetCount = document.styleSheets.length;
     const out = [];
@@ -248,11 +251,13 @@
     }
     const css = `${restoreRule(rootVars)}\n${out.join('\n')}`;
     const el = ensureStyle('dtr-dark-generated');
-    if (el.textContent !== css) el.textContent = css;
-    try {
-      localStorage.setItem(CSS_KEY, css);
-    } catch (e) {
-      // Cache is an optimisation only
+    if (el.textContent !== css) {
+      el.textContent = css;
+      try {
+        localStorage.setItem(CSS_KEY, css);
+      } catch (e) {
+        // Cache is an optimisation only
+      }
     }
     mount();
   }
@@ -320,9 +325,9 @@
     root.classList.toggle('dtr-compact', on);
     writeCache({ compact: on });
   }
-  setCompact(readCache().compact !== false);
-  // Layout is final once content.js has arranged the cards; if it never does (other page, slow load), show anyway
-  setTimeout(() => root.classList.add('dtr-ready'), 2000);
+  root.classList.toggle('dtr-compact', cached.compact !== false);
+  // Don't leave cards hidden if this page has no board or its content script fails.
+  setTimeout(() => root.classList.add('dtr-ready'), 500);
 
   // Synchronous first paint from the cache
   if (theme === 'night' || (theme === 'custom' && custom?.dark)) {
@@ -356,7 +361,17 @@
     writeCache({ theme });
     apply();
   });
-  // Stylesheets finish loading after document_start
-  document.addEventListener('DOMContentLoaded', () => (enabled ? build() : mount()));
-  window.addEventListener('load', () => (enabled ? build() : mount()));
+  // Let the first dashboard frame paint before scanning the site's CSS.
+  let pending = false;
+  function refreshStyles() {
+    mount();
+    if (!enabled || pending) return;
+    pending = true;
+    requestIdleCallback(() => {
+      pending = false;
+      if (enabled) build();
+    }, { timeout: 500 });
+  }
+  document.addEventListener('DOMContentLoaded', refreshStyles);
+  window.addEventListener('load', refreshStyles);
 })();

@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-17 — Daily overview and productivity graphs, version 1.2.0
+
+- Codex (GPT-6). Recorded in the commit containing this entry.
+- Added 36 productivity graphs, four quick picks, themed previews, keyboard selection, synced settings, import validation and an interactive legend. Kept Subway tracks as the default.
+- Reviewed the dashboard and popup. The daily view shows remaining time, progress, estimated finish when applicable and the chart. Secondary panels open separately. Theme controls and custom CSS now live in the Theme tab. Graph changes, progress and panels respect reduced motion.
+- Moved startup to DOM readiness, combined initial resize events and deferred history and detail work. Five simulated Chromium loads per build with a delayed image gave a median first visible chart of 482 ms on 1cce837 and 46 ms on this build. The first load requested one calendar instead of three. This measures the extension on a fixture, not DeskTime server performance.
+- Six Node tests passed. Chromium exercised all graphs, keyboard controls, settings backups, native hit targets, gaps, inferred time, responsive panels, day, week and month pages, three themes, custom colors, motion and reduced motion. The native chart remained aligned during interrupted panel animations.
+- Live authenticated DeskTime, real time-entry workflows and screen reader announcements remain unverified.
+
 ## 2026-12-16: Exclude DeskTime absences and leave from target hours
 
 - Agent: Codex (GPT-6). Recorded in the commit containing this entry.

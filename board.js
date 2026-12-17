@@ -23,27 +23,15 @@ globalThis.DTRBoard = (() => {
     <a href="${next}" aria-label="Next ${unit}" title="Next ${unit}">${icon('next')}</a></div>`;
   const waiting = state => `<p class="dtr-empty" role="status">${state === 'failed' ? 'The month did not load. Refresh the page to try again.' : 'Loading the month'}</p>`;
 
-  const THEMES = [['daylight', 'Daylight'], ['timecard', 'Timecard'], ['night', 'Night shift']];
-
-  function header({ title, person, prev, next, now, isNow, date, custom }, theme) {
-    const picks = custom ? [...THEMES, ['custom', 'Custom']] : THEMES;
-    const active = custom === 'on' ? 'custom' : theme;
+  function header({ title, person, prev, next, now, isNow, date }) {
     return `<div class="dtr-when"><h1>${esc(title)}</h1>${person ? `<span class="dtr-person">${esc(person)}</span>` : ''}
         ${step(prev, next, 'day')}
         ${isNow ? '' : `<a class="dtr-today-link" href="${now}">Go to today</a>`}</div>
-      <label class="dtr-jump"><span>Go to date</span><input type="date" data-dtr-jump value="${date}"></label>
-      <div class="dtr-seg" role="group" aria-label="Theme">${picks.map(([id, label]) =>
-        `<button type="button" data-dtr-theme-pick="${id}" aria-pressed="${active === id}">${label}</button>`).join('')}</div>`;
+      <label class="dtr-jump"><span>Go to date</span><input type="date" aria-label="Go to date" data-dtr-jump value="${date}"></label>
+      <button type="button" class="dtr-button" data-dtr-day="${date}" data-dtr-mark aria-haspopup="menu">Mark day</button>`;
   }
 
-  /* Day: what is left today, this week and this month */
-
   const bigFigure = value => esc(value).replace(/(\d+)([hm])/g, '$1<small>$2</small>');
-  const rest = t => `<div>
-      <header><h2>${esc(t.label)}</h2>${t.prev ? step(t.prev, t.next, 'month') : ''}</header>
-      ${t.state ? waiting(t.state) : `<p class="dtr-figure${t.over ? ' over' : ''}">${bigFigure(t.value)}</p>
-      <p>${esc(t.summary)}</p>
-      <p class="dtr-balance ${t.balance.tone}">${esc(t.balance.text)}</p>`}</div>`;
 
   function day(d) {
     if (d.state) return waiting(d.state);
@@ -51,12 +39,23 @@ globalThis.DTRBoard = (() => {
     return `<div class="dtr-lead">
         <h2>${esc(d.label)}</h2>
         <p class="dtr-figure${d.over ? ' over' : ''}${d.free ? ' word' : ''}">${figure}</p>
-        <p>${esc(d.summary)}</p>
-        ${d.away || d.mark ? `<p class="neg">${esc(d.away || d.mark)}</p>` : ''}
-        ${d.work ? `<p class="dtr-note">${esc(d.work)}</p>` : ''}
-        <button type="button" class="dtr-button" data-dtr-day="${d.key}" data-dtr-mark aria-haspopup="menu" aria-label="Mark day: ${esc(d.name)}, holiday or half day">Mark day</button>
       </div>
-      <div class="dtr-rest">${d.rest.map(rest).join('')}</div>`;
+      <div class="dtr-progress">
+        <p>${esc(d.summary)}</p>
+        ${d.target ? `<div aria-hidden="true"><i style="width:${p(d.share)}"></i></div>` : ''}
+        ${(d.away || d.mark) && (d.away || d.mark) !== d.value ? `<p class="dtr-note">${esc(d.away || d.mark)}</p>` : ''}
+      </div>
+      ${d.finish ? `<div class="dtr-finish"><h2>Estimated finish</h2>
+        <p>${esc(d.finish)}</p><small>Without breaks</small></div>` : ''}`;
+  }
+
+  function periods({ rest, work }) {
+    return `<div class="dtr-rest">${rest.map(t => `<div>
+        <header><h2>${esc(t.label)}</h2>${t.prev ? step(t.prev, t.next, 'month') : ''}</header>
+        ${t.state ? waiting(t.state) : `<p class="dtr-figure${t.over ? ' over' : ''}">${bigFigure(t.value)}</p>
+        <p>${esc(t.summary)}</p>
+        <p class="dtr-balance ${t.balance.tone}">${esc(t.balance.text)}</p>`}</div>`).join('')}</div>
+        ${work ? `<p class="dtr-note">${esc(work)}</p>` : ''}`;
   }
 
   function facts(items) {
@@ -130,7 +129,11 @@ globalThis.DTRBoard = (() => {
   // DeskTime's own productivity bar is laid over the empty slot by content.js. The month drawing is for pages without that bar
   const BAR_KEY = { good: 'Productive', neutral: 'Neutral', bad: '<span class="bar-explicit">Unproductive</span><span class="bar-inferred">Other online</span>', offline: 'Offline' };
   function month(m, theme) {
-    if (m.bar) return `<div class="dtr-slot" data-dtr-slot><svg class="dtr-layer" aria-hidden="true"><path class="dtr-rails"/><path data-kind="good"/><path data-kind="neutral"/><path data-kind="bad"/><path data-kind="offline"/></svg></div>${key(Object.keys(BAR_KEY).map(k => [`bar-${k}`, BAR_KEY[k]]))}`;
+    if (m.bar) return `<div class="dtr-slot" data-dtr-slot><svg class="dtr-layer dtr-graph" role="img"></svg></div>
+      ${key(Object.entries(BAR_KEY).map(([k, label]) => [`bar-${k}`,
+        `<button type="button" data-dtr-series="${k}" aria-pressed="false">${label}</button>`]))}
+      <details class="dtr-graph-guide" hidden><summary>How to read this graph</summary><p class="dtr-note"></p>
+        <p class="dtr-note">Select a label to highlight that activity. Select it again to show all.</p></details>`;
     const head = `<header><h2>${esc(m.title)}</h2>${step(m.prev, m.next, 'month')}</header>`;
     if (m.state) return head + waiting(m.state);
     return `${head}<div class="dtr-result">${total(m)}</div>
@@ -165,7 +168,7 @@ globalThis.DTRBoard = (() => {
   function week(w, theme) {
     const head = `<header><h2>${w.title} <small>${esc(w.dates)}</small></h2>${step(w.prev, w.next, 'week')}</header>`;
     if (w.state) return head + waiting(w.state);
-    return `${head}<div class="dtr-result">${total(w)}</div>${weekDrawings[theme](w.days)}`;
+    return `${head}${weekDrawings[theme](w.days)}`;
   }
 
   /* Calendar: an index for opening and marking days, not a report */
@@ -175,10 +178,10 @@ globalThis.DTRBoard = (() => {
   const spoken = d => [d.name, d.today ? 'today' : '', d.min ? `${fmt(d.min)} productive` : '', d.label, d.mark, SPOKEN[d.status],
     d.in ? `arrived ${d.in}` : '', d.out ? `left ${d.out}` : '', d.target ? `target ${fmt(d.target)}` : ''].filter(Boolean).join(', ');
 
-  function calendar({ state, days, offset, selected }) {
-    if (state) return `<h2>Days</h2>${waiting(state)}`;
+  function calendar({ state, days, offset, selected, title }) {
+    if (state) return waiting(state);
     const names = Array.from({ length: 7 }, (_, i) => days[(i - offset + 7) % 7].short);
-    return `<h2>Days</h2>
+    return `<h2>${esc(title)}</h2>
       <div class="dtr-mini"><div class="dtr-mini-head" aria-hidden="true">${names.map(n => `<span>${esc(n.slice(0, 2))}</span>`).join('')}</div>
       <ol>${days.map((d, i) => `<li${i ? '' : ` style="grid-column-start:${offset + 1}"`}><a class="${d.status}${d.today ? ' today' : ''}${d.mark === 'Half day' ? ' halfday' : ''}" href="${d.href}" data-dtr-day="${d.key}"${d.key === selected ? ' aria-current="date"' : ''} aria-label="${esc(spoken(d))}" title="${esc([d.min ? fmt(d.min) : '', d.label, d.mark].filter(Boolean).join(', '))}">${d.day}</a></li>`).join('')}</ol></div>
       ${key([['under', 'Under target'], ['leave', 'Leave'], ['holiday', 'Holiday']])}
@@ -227,5 +230,5 @@ globalThis.DTRBoard = (() => {
     return `<h2>Apps and activity</h2><nav class="dtr-seg" aria-label="Period for apps and activity">${tab('day', 'Day', day)}${tab('week', 'Week', week)}${tab('month', 'Month', month)}</nav>`;
   }
 
-  return { fmt, header, day, facts, month, week, leave, pay, calendar, detail };
+  return { fmt, header, day, periods, facts, month, week, leave, pay, calendar, detail };
 })();

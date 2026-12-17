@@ -113,3 +113,12 @@ html, [data-dtr-theme="daylight"] {
 }
 
 .dtr-swatch { background: linear-gradient(135deg, var(--t-sunken) 50%, var(--t-accent) 50%); }
+
+/* Graph previews and the board use the same SVG palette. */
+.dtr-graph[data-style="tracks"] { stroke-linecap: round; }
+.dtr-graph [data-kind="good"] { color: var(--t-good); }
+.dtr-graph [data-kind="bad"] { color: var(--t-bad); }
+.dtr-graph [data-kind="neutral"] { color: var(--t-edge); }
+.dtr-graph [data-kind="offline"], .dtr-graph [data-kind="muted"] { color: var(--t-muted); }
+.dtr-graph [data-kind="grid"] { color: var(--t-line); }
+.dtr-graph [data-kind="paper"] { color: var(--t-card); }
