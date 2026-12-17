@@ -5,106 +5,8 @@
   <title>DeskTime Remaining Time</title>
   <meta name="description" content="Daily target, working days and days off for the DeskTime remaining-time card.">
   <style>
-    :root {
-      color-scheme: light;
-      --t-bg: #f0f2f1; --t-card: #ffffff; --t-hover: #e8edeb; --t-line: #dde3e1; --t-edge: #84918d;
-      --t-text: #13201c; --t-text-2: #3d4b46; --t-muted: #5a6863;
-      --t-accent: #0a6b55; --t-accent-hover: #075643; --t-accent-soft: #dcefe8; --t-on-accent: #ffffff;
-      --t-good: #0a6b55; --t-bad: #b23a26; --t-note: #85560a; --t-note-soft: #fbf0d6;
-      --t-side: #11241e; --t-side-strong: #f2f7f5;
-      --t-font: "Segoe UI", system-ui, sans-serif; --t-display: var(--t-font); --t-num: var(--t-font);
-      --t-radius-sm: 10px; --t-ease: cubic-bezier(.22, 1, .36, 1);
-      --micro: 120ms;
-      --short: 180ms;
-      --text-sm: 12px;
-      --text-md: 13px;
-      --text-lg: 14px;
-      --text-xl: 18px;
-    }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; overflow-x: clip; }
-    body {
-      width: 360px; max-height: 600px; display: flex; flex-direction: column;
-      background: var(--t-bg); color: var(--t-text); font: var(--text-lg)/1.45 var(--t-font);
-      caret-color: var(--t-accent); accent-color: var(--t-accent);
-    }
-    [hidden] { display: none !important; }
-
-    .top { padding: 16px; background: var(--t-side); }
-    h1 { margin: 0; color: var(--t-side-strong); font: 500 var(--text-xl)/1.2 var(--t-display); }
-
-    .ptabs { display: flex; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--t-line); }
-    .ptab {
-      min-height: 40px; padding: 0; font: 500 var(--text-md)/1.2 var(--t-font); color: var(--t-muted);
-      background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer;
-      transition: color var(--micro) var(--t-ease);
-    }
-    .ptab:hover { color: var(--t-text); }
-    .ptab[aria-selected="true"] { color: var(--t-text); border-bottom-color: var(--t-accent); }
-
-    .panel { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
-    .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
-    .field { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: var(--text-sm); font-weight: 500; color: var(--t-text-2); }
-
-    .in, #overrides input {
-      width: 100%; height: 36px; padding: 0 12px; font: 400 var(--text-md)/1 var(--t-num); color: var(--t-text);
-      background: var(--t-card); border: 1px solid var(--t-edge); border-radius: var(--t-radius-sm); font-variant-numeric: tabular-nums;
-    }
-    .in::placeholder, #overrides input::placeholder { color: var(--t-muted); }
-
-    .group { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 500; color: var(--t-text-2); }
-    #workdays, #overrides { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-    #overrides { margin-top: 4px; }
-    #overrides input { height: 32px; padding: 0; text-align: center; font-size: var(--text-sm); }
-    #workdays label {
-      position: relative; display: grid; place-items: center; min-height: 32px; color: var(--t-muted);
-      border: 1px solid var(--t-line); border-radius: var(--t-radius-sm); font-size: var(--text-sm); cursor: pointer; user-select: none;
-      transition: background-color var(--micro) var(--t-ease), color var(--micro) var(--t-ease);
-    }
-    #workdays label:hover { background: var(--t-hover); }
-    #workdays label:has(input:checked) { color: var(--t-on-accent); background: var(--t-accent); border-color: var(--t-accent); font-weight: 500; }
-    #workdays input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-    .hint { margin: 8px 0 0; font-size: var(--text-sm); line-height: 1.4; color: var(--t-muted); }
-
-    .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
-    #status { flex: 1; min-height: 1lh; font-size: var(--text-md); }
-    #status.ok { color: var(--t-good); }
-    #status.err { color: var(--t-bad); }
-
-    .btn {
-      height: 36px; padding: 0 16px; font: 500 var(--text-md)/1 var(--t-font); color: var(--t-text);
-      background: var(--t-card); border: 1px solid var(--t-edge); border-radius: var(--t-radius-sm); cursor: pointer; white-space: nowrap;
-      transition: background-color var(--micro) var(--t-ease), transform var(--micro) var(--t-ease);
-    }
-    .btn:hover { background: var(--t-hover); }
-    .btn:active { transform: scale(.98); }
-    .btn.primary { color: var(--t-on-accent); background: var(--t-accent); border-color: var(--t-accent); }
-    .btn.primary:hover { background: var(--t-accent-hover); }
-
-    .add { display: grid; grid-template-columns: minmax(0, 1fr) 104px auto; gap: 8px; margin-bottom: 16px; }
-    #list { list-style: none; margin: 0; padding: 0; max-height: 208px; overflow-y: auto; border-top: 1px solid var(--t-line); }
-    #list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--t-line); }
-    #list li.empty { display: block; padding: 12px 0; color: var(--t-muted); font-size: var(--text-md); }
-    #list .date { font-size: var(--text-md); font-variant-numeric: tabular-nums; }
-    .tag { padding: 0 8px; font: 500 var(--text-sm)/20px var(--t-font); border-radius: 4px; }
-    .tag.holidays { color: var(--t-accent); background: var(--t-accent-soft); }
-    .tag.halfDays { color: var(--t-note); background: var(--t-note-soft); }
-    #list button { width: 32px; height: 32px; padding: 0; font: 400 18px/1 var(--t-font); color: var(--t-muted); background: none; border: 0; border-radius: var(--t-radius-sm); cursor: pointer; }
-    #list button:hover { color: var(--t-bad); background: var(--t-hover); }
-    .link { padding: 8px 0; font: 500 var(--text-md)/1.2 var(--t-font); color: var(--t-accent); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-
-    #pageStatus { margin: 0; padding: 12px 16px; color: var(--t-note); background: var(--t-note-soft); }
-    .foot { padding: 12px 16px; border-top: 1px solid var(--t-line); }
-    .switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-md); color: var(--t-text-2); cursor: pointer; }
-    .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-    .track { position: relative; flex: none; width: 32px; height: 20px; border-radius: 10px; background: var(--t-edge); transition: background-color var(--short) var(--t-ease); }
-    .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--t-card); transition: transform var(--short) var(--t-ease); }
-    .switch input:checked + .track { background: var(--t-accent); }
-    .switch input:checked + .track::after { transform: translateX(12px); }
-
-    :focus-visible, #workdays label:has(input:focus-visible), .switch:has(input:focus-visible) { outline: 2px solid var(--t-accent); outline-offset: 2px; border-radius: 4px; }
-    .in:focus-visible, #overrides input:focus-visible { outline-offset: -1px; border-radius: var(--t-radius-sm); }
-    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    /* Popup needs a width; everything else is browser default */
+    body { width: 360px; }
   </style>
 </head>
 <body>
@@ -147,11 +49,8 @@
     </section>
   </main>
 
-  <p id="pageStatus" class="hint" role="status" hidden></p>
-  <footer class="foot">
-    <label class="switch">Hide original DeskTime cards<input id="compact" type="checkbox" role="switch"><span class="track"></span></label>
-  </footer>
 
+  <label><input id="darkMode" type="checkbox"> Dark mode</label>
   <script src="popup.js"></script>
 </body>
 </html>

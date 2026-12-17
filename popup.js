@@ -71,26 +71,9 @@ chrome.storage.sync.get(SETTINGS, (data) => {
   renderList();
 });
 
-const compactBox = document.getElementById('compact');
-chrome.storage.sync.get({ compactLayout: true }, (data) => { compactBox.checked = data.compactLayout; });
-compactBox.addEventListener('change', () => chrome.storage.sync.set({ compactLayout: compactBox.checked }));
-
-async function checkDeskTimePage() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id == null || (tab.url && !/^https:\/\/(?:[^/]+\.)?desktime\.com\/app\//.test(tab.url))) return;
-  const status = document.getElementById('pageStatus');
-  try {
-    const page = await chrome.tabs.sendMessage(tab.id, 'desktime-page-status');
-    if (page?.visible) return;
-    status.textContent = page?.supported
-      ? 'DeskTime loaded, but the dashboard could not read this page. Refresh the DeskTime tab.'
-      : 'Open My DeskTime to see the dashboard.';
-  } catch {
-    status.textContent = 'Refresh your DeskTime tab. If this remains, check the extension’s site access for desktime.com.';
-  }
-  status.hidden = false;
-}
-checkDeskTimePage();
+const darkBox = document.getElementById('darkMode');
+chrome.storage.sync.get({ darkMode: true }, (data) => { darkBox.checked = data.darkMode; });
+darkBox.addEventListener('change', () => chrome.storage.sync.set({ darkMode: darkBox.checked }));
 
 function renderList() {
   list.innerHTML = '';
