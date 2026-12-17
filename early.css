@@ -1,0 +1,5 @@
+/* Dark mode: invert the page, then invert photos back so screenshots look right */
+html.dtr-dark { filter:invert(1) hue-rotate(180deg); background:#fff; }
+html.dtr-dark :is(img, video) { filter:invert(1) hue-rotate(180deg); }
+/* Original cards and header stay invisible until content.js has rendered */
+html.dtr-loading :is(.dt-card, .date-and-period-select-nav) { opacity:0 !important; }

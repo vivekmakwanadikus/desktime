@@ -22,6 +22,12 @@
   "content_scripts": [
     {
       "matches": ["https://desktime.com/app/*", "https://*.desktime.com/app/*"],
+      "js": ["early.js"],
+      "css": ["early.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://desktime.com/app/*", "https://*.desktime.com/app/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     }

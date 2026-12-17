@@ -649,14 +649,11 @@
     return card;
   }
 
-  // Functional only: hidden cards and header parts, dark mode, money hidden until the eye button is held
+  // Functional only: hidden cards and header parts, money hidden until the eye button is held (dark mode is in early.css)
   const STYLES = `
     [data-dtr-hide] { display:none !important; }
     .date-and-period-select-nav :is(.title, .date-picker, #ai-summary-trigger-button) { display:none !important; }
     .date-and-period-select-nav :is(button, a.btn):has(> [class*="icon-circle-question"]:only-child) { display:none !important; }
-    /* Dark mode: invert the page, then invert photos back so screenshots look right */
-    html.dtr-dark { filter:invert(1) hue-rotate(180deg); background:#fff; }
-    html.dtr-dark :is(img, video) { filter:invert(1) hue-rotate(180deg); }
     /* Kept summary cards share the row instead of leaving empty slots; our card takes a double share */
     .row:has(> [data-dtr-hide]) > .col:not([data-dtr-hide]) { flex:1 1 0; max-width:none; }
     .row:has(> [data-dtr-hide]) > .col:has(> [data-dtr-card]) { flex-grow:2; }
@@ -823,6 +820,7 @@
       return;
     }
     render(card, range.isRange ? buildPeriod(productive, range) : buildDay(productive, range.start));
+    document.documentElement.classList.remove('dtr-loading');
   }
 
   // Eye button: money shows only while held (pointer, or Space/Enter for keyboard users)
