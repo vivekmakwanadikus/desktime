@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>DeskTime Remaining</title>
+<link rel="stylesheet" href="popup.css">
+<header>
+  <svg viewBox="0 0 32 32" width="27" height="27" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="16" r="13" opacity=".22"/><path d="M16 3a13 13 0 1 1-13 13M16 9v7l5 3"/></svg>
+  <strong>DeskTime</strong><span id="status"></span>
+  <button id="refresh" title="Refresh today's time" aria-label="Refresh today's time">↻</button>
+  <button id="expand" title="Open in a tab" aria-label="Open in a tab">↗</button>
+  <button id="settings">Settings</button>
+</header>
+<aside id="message" role="status" hidden></aside>
+<main hidden>
+  <section>
+    <h2>Left today <small id="stamp"></small></h2>
+    <div id="daily" class="grid"></div>
+    <progress max="1" aria-label="Daily target"></progress>
+  </section>
+  <section>
+    <h2><span id="heading"></span><button id="prev" aria-label="Previous month">‹</button><button id="next" aria-label="Next month">›</button></h2>
+    <div id="monthly" class="grid"></div>
+    <div id="pay" class="grid"></div>
+    <footer><button id="editPay">Pay settings</button><button id="reveal">Hold to show pay</button><small id="warning"></small><button id="history">Refresh history</button></footer>
+  </section>
+</main>
+<form hidden>
+  <h2 id="formTitle">Settings</h2>
+  <label class="wide">DeskTime API key<input type="password" id="key" autocomplete="off" placeholder="Paste your personal API key"></label>
+  <small class="wide">Stored in this Chrome profile. Only your own time totals are kept. DeskTime’s desktop tracker must be running to record time.</small>
+  <label>Daily target<input type="time" id="target" required></label>
+  <label>End of day<input type="time" id="end" required></label>
+  <label>Tracking started<input type="date" id="since"></label>
+  <fieldset class="wide"><legend>Workdays and optional daily targets</legend><div id="week"></div></fieldset>
+  <label>Holidays<textarea id="holidays" placeholder="2026-12-25"></textarea></label>
+  <label>Company half days<textarea id="half" placeholder="2026-12-24"></textarea></label>
+  <label>Full-day leave<textarea id="leave" placeholder="2026-12-18"></textarea></label>
+  <small class="wide">Enter dates as YYYY-MM-DD, separated by commas or new lines. Holidays are excluded from leave. Full-day leave removes the target and counts toward deductions.</small>
+  <h2 class="wide">Pay settings</h2>
+  <label>Monthly salary<input id="salary" type="password" inputmode="decimal" autocomplete="off" pattern="[0-9]+([.][0-9]{1,2})?"></label>
+  <label>Leave before tracking<input id="prior" type="number" min="0" step=".5"></label>
+  <label>Pending from last year<input id="carry" type="number" min="0" step=".5"></label>
+  <small class="wide">Opening balances apply to the current November–October leave year. Pay is an estimate using 250 paid days per year.</small>
+  <footer class="wide"><button id="save">Save &amp; refresh</button><button type="button" id="cancel">Cancel</button><button type="button" id="clear">Disconnect &amp; clear data</button></footer>
+</form>
+<script type="module" src="popup.js"></script>
+</html>
